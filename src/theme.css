@@ -1,0 +1,221 @@
+@import url('https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@500;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #d9f2f0;
+  --surface: #fffdf6;
+  --text: #0c2b33;
+  --dim: #41656b;
+  --border: #a8d8d5;
+  --accent: #0e7c86;
+  --on-accent: #ffffff;
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #081826;
+    --surface: #122c3d;
+    --text: #eaf7f7;
+    --dim: #9fc3c6;
+    --border: #24506b;
+    --accent: #2bb3c0;
+    --on-accent: #04222a;
+  }
+}
+
+body {
+  font-family: "Hind Siliguri", system-ui, sans-serif;
+  background:
+    radial-gradient(900px 480px at 12% -8%, rgba(242, 183, 5, 0.38), transparent 60%),
+    radial-gradient(900px 560px at 96% 4%, rgba(228, 87, 46, 0.30), transparent 62%),
+    radial-gradient(1100px 700px at 50% 112%, rgba(14, 124, 134, 0.42), transparent 65%),
+    linear-gradient(168deg, #bfeef2 0%, #e6f9ec 46%, #fff3d6 100%);
+  background-attachment: fixed;
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background:
+      radial-gradient(900px 480px at 12% -8%, rgba(242, 183, 5, 0.16), transparent 60%),
+      radial-gradient(900px 560px at 96% 4%, rgba(123, 45, 139, 0.34), transparent 62%),
+      radial-gradient(1100px 700px at 50% 112%, rgba(14, 124, 134, 0.40), transparent 65%),
+      linear-gradient(168deg, #0a1e33 0%, #0d2b3a 52%, #12303a 100%);
+    background-attachment: fixed;
+  }
+}
+
+.font-display {
+  font-family: "Baloo Da 2", "Hind Siliguri", system-ui, sans-serif;
+}
+
+/* gorgeous glass cards + hero */
+.glass-card {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88), rgba(255, 248, 231, 0.72));
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 18px 44px rgba(8, 74, 81, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(14px);
+}
+@media (prefers-color-scheme: dark) {
+  .glass-card {
+    background: linear-gradient(155deg, rgba(24, 54, 74, 0.92), rgba(14, 38, 54, 0.86));
+    border-color: rgba(127, 212, 232, 0.28);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+}
+
+.hero-banner {
+  background:
+    radial-gradient(420px 200px at 84% 8%, rgba(255, 217, 59, 0.75), transparent 62%),
+    radial-gradient(520px 260px at 8% 96%, rgba(123, 45, 139, 0.55), transparent 64%),
+    linear-gradient(128deg, #0a5d64 0%, #0e7c86 34%, #1a9e8f 58%, #e4572e 108%);
+  box-shadow: 0 24px 54px rgba(8, 74, 81, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.title-shine {
+  background: linear-gradient(92deg, #ffffff 8%, #ffe9a8 38%, #ffffff 58%, #bfe6e9 88%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.28));
+}
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-9px) rotate(2deg); }
+}
+.floaty { animation: floaty 3.2s ease-in-out infinite; }
+.floaty-slow { animation: floaty 4.6s ease-in-out infinite; }
+
+@keyframes road-dash {
+  from { background-position-x: 0; }
+  to { background-position-x: 56px; }
+}
+.road-strip {
+  height: 12px;
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(90deg, #ffd93b 0 26px, transparent 26px 56px) center / 56px 4px repeat-x,
+    linear-gradient(90deg, #37474f, #546e7a, #37474f);
+  animation: road-dash 0.9s linear infinite;
+}
+
+.btn-gorgeous {
+  background: linear-gradient(120deg, #e4572e, #f2762e 46%, #f2b705 112%);
+  box-shadow: 0 14px 32px rgba(228, 87, 46, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.btn-gorgeous:active {
+  transform: translateY(2px) scale(0.99);
+  box-shadow: 0 7px 18px rgba(228, 87, 46, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floaty, .floaty-slow, .road-strip { animation: none; }
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+}
+
+/* ---- Premium 3D edition ---- */
+.premium-shell {
+  background:
+    radial-gradient(820px 420px at 12% -6%, rgba(242, 183, 5, 0.28), transparent 60%),
+    radial-gradient(760px 460px at 96% 0%, rgba(123, 45, 139, 0.38), transparent 62%),
+    radial-gradient(1000px 620px at 50% 112%, rgba(14, 124, 134, 0.5), transparent 66%),
+    linear-gradient(168deg, #071a24 0%, #0a2a36 52%, #12303a 100%);
+}
+.premium-chip {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  color: #f4fbfa;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(10px);
+}
+.premium-badge {
+  background: linear-gradient(115deg, #ffe9a8 0%, #f2b705 42%, #e4572e 115%);
+  box-shadow: 0 10px 26px rgba(242, 183, 5, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.premium-view-btn {
+  background: linear-gradient(115deg, #ffe9a8, #f2b705 55%, #f2762e);
+  box-shadow: 0 8px 22px rgba(242, 183, 5, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.premium-stage {
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(242, 183, 5, 0.55), 0 0 42px rgba(242, 183, 5, 0.22);
+  background: #0a2a36;
+}
+.premium-vignette {
+  background: radial-gradient(ellipse at 50% 42%, transparent 58%, rgba(2, 18, 26, 0.34) 100%),
+    linear-gradient(180deg, rgba(255, 210, 120, 0.07), transparent 26%, transparent 78%, rgba(2, 18, 26, 0.22));
+}
+.premium-dialogue {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.06));
+  color: #f7fcfb;
+  border: 1px solid rgba(255, 233, 168, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 12px 30px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(12px);
+}
+.premium-control {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(10px);
+  transition: transform 0.1s ease;
+}
+.premium-control:active { transform: scale(0.94); }
+.premium-control-main {
+  background: linear-gradient(145deg, #17a2ad, #0e7c86 55%, #0a5d64);
+  border-color: rgba(160, 240, 245, 0.6);
+}
+.premium-control-gold {
+  background: linear-gradient(145deg, #ffe9a8, #f2b705 60%, #d99a04);
+  border-color: rgba(255, 240, 190, 0.8);
+}
+.premium-control-fire {
+  background: linear-gradient(145deg, #ff8a5c, #e4572e 60%, #b53c17);
+  border-color: rgba(255, 200, 170, 0.65);
+}
+
+/* Dhakka dile samne venge jawa label (owner) */
+@keyframes break-pop {
+  0% { transform: translateX(-50%) scale(0.4) rotate(-7deg); opacity: 0; }
+  18% { transform: translateX(-50%) scale(1.18) rotate(3deg); opacity: 1; }
+  32% { transform: translateX(-50%) scale(0.96) rotate(-2deg); }
+  45% { transform: translateX(-50%) scale(1.05) rotate(1deg); }
+  100% { transform: translateX(-50%) scale(1) rotate(0deg); opacity: 1; }
+}
+.break-pop { animation: break-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both; text-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+@media (prefers-reduced-motion: reduce) {
+  .break-pop { animation: none; }
+}
