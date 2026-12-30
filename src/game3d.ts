@@ -649,7 +649,7 @@ export class Premium3D {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.fog = new THREE.Fog(0xf7d9a8, 58, 190);
+    this.scene.fog = new THREE.Fog(0xf7d9a8, 85, 280);
     this.camera = new THREE.PerspectiveCamera(55, 1.6, 0.1, 420);
 
     // gradient sky dome (dusk by day, deep blue by night)
@@ -1790,8 +1790,8 @@ export class Premium3D {
       this.renderer.toneMappingExposure = 1.12;
     }
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.near = cfg.rain ? 38 : 58;
-      this.scene.fog.far = cfg.rain ? 122 : 190;
+      this.scene.fog.near = cfg.rain ? 55 : 85;
+      this.scene.fog.far = cfg.rain ? 175 : 280;
     }
     // wet road shine in rain / at night
     this.roadMat.roughness = cfg.rain ? 0.22 : night ? 0.5 : 0.82;
@@ -1999,7 +1999,7 @@ export class Premium3D {
     this.collectPool.forEach((p, i) => { if (!usedCol.has(i)) p.group.visible = false; });
 
     // danger warning strip on your lane
-    const danger = g.traffic.find((t) => (t.kind === "bus" || t.kind === "truck") && t.lane === g.lane && t.x - g.x > 60 && t.x - g.x < 1100 && !inCampus);
+    const danger = g.traffic.find((t) => t.kind !== "crow" && t.lane === g.lane && t.x - g.x > 60 && t.x - g.x < 1600 && !inCampus);
     this.dangerStrip.visible = Boolean(danger) && Math.sin(now / 130) > -0.3;
     if (danger) {
       const len = Math.max(4, (danger.x - g.x) * SCALE);
@@ -2175,17 +2175,17 @@ export class Premium3D {
       rAttr.needsUpdate = true;
     }
 
-    // ---- camera (owner: "view ta besi upor theke mone hocce, oita komao"):
-    // ekhon camera onek niche, character-er pichone ghese — rastar level
-    // theke samne boro kore dekha jay, upor theke map-er moto na.
-    // Campus-eo ager cheye niche, tobu wide jate pura campus dekha jay. ----
+    // ---- camera (owner 30 Dec: "vision thake aro upor theke dekho,
+    // sobar complain bus ba gari kon dik theke ase dekha jay na"):
+    // camera ekhon onek upor theke — pura rasta, 3 lane ar samne theke
+    // asa bus/gari kon lane-e astese sob clear dekha jay. ----
     const forward = g.dir; // 1 = toward -z, -1 = walking back to the gate
     // Jore tan dile camera ektu pichone sore ar FOV bare — speed feel!
     const boostKick = Math.max(0, Math.min(1.3, g.boostFactor - 1));
-    const dist = (inCampus ? 29 : 14.2) + boostKick * 2.2;
-    const height = (inCampus ? 15.8 : 5.4) + boostKick * 0.7;
+    const dist = (inCampus ? 34 : 19.5) + boostKick * 2.2;
+    const height = (inCampus ? 21 : 11.5) + boostKick * 0.7;
     const side = inCampus ? 12.5 : px * 0.32;
-    const lookAhead = inCampus ? 15 : 17;
+    const lookAhead = inCampus ? 20 : 30;
     const desiredPos = new THREE.Vector3(
       inCampus ? side + px * 0.35 : px * 0.55,
       height,
@@ -2204,7 +2204,7 @@ export class Premium3D {
     this.camera.position.copy(this.camPos);
     this.camera.position.y += shake;
     this.camera.lookAt(this.camTarget);
-    const targetFov = (inCampus ? 68 : 60) + boostKick * 9;
+    const targetFov = (inCampus ? 68 : 66) + boostKick * 7;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * k;
       this.camera.updateProjectionMatrix();

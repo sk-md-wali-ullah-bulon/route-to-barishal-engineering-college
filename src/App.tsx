@@ -648,7 +648,7 @@ export function App() {
   const [rain, setRain] = useState(false);
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [submittedRank, setSubmittedRank] = useState<number | null>(null);
-  const [hud, setHud] = useState({ taka: 200, time: 0, points: 0, stop: "নথুল্লাবাদ", nextStop: "BM College", objective: "", dialogue: "", speaker: "", stamps: 0, finalScore: 0, combo: 0, lives: 10, carHits: 0, animalHits: 0, progress: 0, inCampus: false, energy: 100, honeyCount: 0, breakLabel: "", boostFactor: 1, collects: 0, carBumps: 0, nearMiss: 0, finished: false });
+  const [hud, setHud] = useState({ taka: 200, time: 0, points: 0, stop: "নথুল্লাবাদ", nextStop: "BM College", objective: "", dialogue: "", speaker: "", stamps: 0, finalScore: 0, combo: 0, lives: 10, carHits: 0, animalHits: 0, progress: 0, inCampus: false, energy: 100, honeyCount: 0, breakLabel: "", boostFactor: 1, collects: 0, carBumps: 0, nearMiss: 0, finished: false, incoming: "" });
   const [ownerKey] = useState(() => { const k = loadOwnerKey(); setOwnerKey(k); return k; });
   const isOwner = ownerKey.length > 0;
   // Private play log (never shown in the game): one run id per game,
@@ -1221,7 +1221,7 @@ export function App() {
     logEvent(vehicle === "van" ? `ভ্যানে উঠল, ভাড়া ${fare} টাকা` : `রিক্সায় উঠল, ভাড়া ${fare} টাকা`);
     g.boostUntilX = LAUNCHGHAT_X;
     g.boost = 1;
-    g.objective = "গাড়ি নিজে নিজে সামনে যাবে — বড় ◀ ▶ button-এ lane বদলাও! 🔥 জোরে টান button চেপে ধরলেই গতি বাড়বে! বাস/ট্রাক এলে lane বদলে সরে যাও, কাক এলে হর্ন বাজাও!";
+    g.objective = "খুব সহজ: শুধু ◀ বামে আর ▶ ডানে — এই দুই button-ই আসল! উপর থেকে দেখো, সামনে গাড়ি কোন lane-এ আসতেছে বুঝে lane বদলাও।";
     const nm = callName();
     shout(vehicle === "van" ? "ভ্যানওয়ালা মামা" : "রিক্সাওয়ালা",
       vehicle === "van" ? `${nm} রে, ওডো ওডো, পোলাপানের লগে বও! গেলো রে গেলো, ৩০ টাহায় লঞ্চঘাট!` : fare === 50 ? `ঠিক আছে ${nm}, ৫০ টাহাতেই রাজি! পেছনে বও, গেলো রে গেলো, চুল উইড়্যা যাইবো!` : `${nm}, ৬০ টাহা পাইছি! পেছনের সিটে বও, গেলো রে গেলো, রকেটের গতিতে লঞ্চঘাট!`);
@@ -2265,7 +2265,9 @@ export function App() {
       const key = [g.taka, Math.floor(g.time), g.points, stopName, nextStopName, g.objective, g.dialogue, g.stamps.length, g.finalScore, g.combo, g.lives, g.carHits, g.animalHits, Math.floor(g.x / 120), g.entered && !g.exitedCampus, Math.round(g.energy), g.honeyCount, breakLabel, Math.round(g.boostFactor * 10), g.collects, g.carBumps, g.nearMissCount, g.finished].join("|");
       if (key !== hudKeyRef.current) {
         hudKeyRef.current = key;
-        setHud({ taka: g.taka, time: g.time, points: g.points, stop: stopName, nextStop: nextStopName, objective: g.objective, dialogue: g.dialogue, speaker: g.speaker, stamps: g.stamps.length, finalScore: g.finalScore, combo: g.combo, lives: g.lives, carHits: g.carHits, animalHits: g.animalHits, progress: Math.max(0, Math.min(1, g.x / FINISH_X)), inCampus: g.entered && !g.exitedCampus, energy: Math.round(g.energy), honeyCount: g.honeyCount, breakLabel, boostFactor: Math.round(g.boostFactor * 10) / 10, collects: g.collects, carBumps: g.carBumps, nearMiss: g.nearMissCount, finished: g.finished });
+        const inc = g.traffic.filter((t) => t.kind !== "crow" && t.x - g.x > 80 && t.x - g.x < 1700 && !inCampusZone(g.x)).sort((a, b) => a.x - b.x)[0];
+        const incoming = inc ? `${inc.kind === "bus" ? "🚌" : inc.kind === "truck" ? "🚚" : inc.kind === "car" ? "🚗" : inc.kind === "rickshaw" ? "🛺" : "🛵"} সামনে ${TRAFFIC_LABEL[inc.kind]} — ${inc.lane === g.lane ? "⚠️ তোমার lane-এই! lane বদলাও" : inc.lane < g.lane ? "বাম lane-এ আসতেছে" : "ডান lane-এ আসতেছে"}` : "";
+        setHud({ incoming, taka: g.taka, time: g.time, points: g.points, stop: stopName, nextStop: nextStopName, objective: g.objective, dialogue: g.dialogue, speaker: g.speaker, stamps: g.stamps.length, finalScore: g.finalScore, combo: g.combo, lives: g.lives, carHits: g.carHits, animalHits: g.animalHits, progress: Math.max(0, Math.min(1, g.x / FINISH_X)), inCampus: g.entered && !g.exitedCampus, energy: Math.round(g.energy), honeyCount: g.honeyCount, breakLabel, boostFactor: Math.round(g.boostFactor * 10) / 10, collects: g.collects, carBumps: g.carBumps, nearMiss: g.nearMissCount, finished: g.finished });
       }
     };
     raf = requestAnimationFrame(frame);
@@ -2354,6 +2356,7 @@ export function App() {
           </span>
         </div>
         <p className="line-clamp-2 px-3 pt-1 text-xs font-semibold text-amber-100/90 sm:text-sm">🎯 {hud.objective}</p>
+        {hud.incoming && <p className="mx-3 mt-1 rounded-full bg-[#b3261e]/90 px-3 py-1 text-center text-sm font-extrabold text-white sm:text-base" aria-live="polite">{hud.incoming}</p>}
         {dailyToast && (
           <p aria-live="polite" className="font-display mx-3 mt-1 rounded-2xl bg-[linear-gradient(115deg,#ffe9a8,#f2b705_55%,#f2762e)] px-4 py-2 text-center text-sm font-extrabold text-[#2a1c00] shadow-lg sm:text-base">
             {dailyToast}
@@ -2802,8 +2805,8 @@ export function App() {
         <div className="pb-safe mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-3 py-2 select-none sm:px-4">
           {/* Boro left/right lane button, thumb-e shohoj. Down button nai. */}
           <div className="flex gap-2 sm:gap-3">
-            <button type="button" aria-label="বাম lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(-1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control font-display h-14 w-14 touch-none rounded-full text-3xl font-bold text-white sm:h-20 sm:w-20 sm:text-4xl">◀<span className="block text-xs">lane</span></button>
-            <button type="button" aria-label="ডান lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control premium-control-main font-display h-14 w-14 touch-none rounded-full text-3xl font-bold text-white sm:h-20 sm:w-20 sm:text-4xl">▶<span className="block text-xs">lane</span></button>
+            <button type="button" aria-label="বাম lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(-1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control font-display h-[4.5rem] w-[4.5rem] touch-none rounded-full text-3xl font-bold text-white sm:h-24 sm:w-24 sm:text-5xl">◀<span className="block text-sm">বামে</span></button>
+            <button type="button" aria-label="ডান lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control premium-control-main font-display h-[4.5rem] w-[4.5rem] touch-none rounded-full text-3xl font-bold text-white sm:h-24 sm:w-24 sm:text-5xl">▶<span className="block text-sm">ডানে</span></button>
           </div>
           {/* Jore tan: chepe dhore rakhlei gati bare, chharlei kome */}
           <button
@@ -3902,13 +3905,13 @@ function drawSide(
   ctx.fillStyle = "rgba(90,230,170,0.13)";
   ctx.fillRect(camX - 20, laneGroundY(g.lanePos) - 15, VW + 40, 30);
   // bipod warning: eki lane-e samne bus/truck thakle lane lal jholkay
-  const danger = g.traffic.find((t) => (t.kind === "bus" || t.kind === "truck") && t.lane === g.lane && t.x - g.x > 60 && t.x - g.x < 820 && !inCampusZone(g.x));
+  const danger = g.traffic.find((t) => t.kind !== "crow" && t.lane === g.lane && t.x - g.x > 60 && t.x - g.x < 1200 && !inCampusZone(g.x));
   if (danger && Math.sin(now / 130) > -0.25) {
     ctx.fillStyle = "rgba(230,50,40,0.20)";
     ctx.fillRect(g.x - 30, laneGroundY(g.lane) - 15, danger.x - g.x + 30, 30);
     ctx.font = '800 21px "Hind Siliguri", sans-serif'; ctx.textAlign = "center";
     ctx.fillStyle = "#ff3b30";
-    ctx.fillText(`⚠️ ${danger.kind === "bus" ? "বাস" : "ট্রাক"} এই lane-এ! lane বদলাও ◀ ▶`, (g.x + danger.x) / 2, laneGroundY(g.lane) - 64);
+    ctx.fillText(`⚠️ ${TRAFFIC_LABEL[danger.kind]} এই lane-এ সামনে! lane বদলাও ◀ ▶`, (g.x + danger.x) / 2, laneGroundY(g.lane) - 64);
   }
   // rastar dhare batashe dola ghas ar ful (wind grass, instancing)
   for (let gx = Math.floor(camX / 34) * 34; gx < camX + VW + 34; gx += 34) {
@@ -4854,7 +4857,7 @@ function drawPerspective(ctx: CanvasRenderingContext2D, g: GameState, cfg: DrawC
       ctx.closePath(); ctx.fill();
       ctx.font = '800 20px "Hind Siliguri", sans-serif'; ctx.textAlign = "center";
       ctx.fillStyle = "#ff3b30";
-      ctx.fillText(`⚠️ ${danger.kind === "bus" ? "বাস" : "ট্রাক"} এই lane-এ! lane বদলাও ◀ ▶`, W / 2, HORIZON - 14);
+      ctx.fillText(`⚠️ ${TRAFFIC_LABEL[danger.kind]} এই lane-এ সামনে! lane বদলাও ◀ ▶`, W / 2, HORIZON - 14);
     }
   }
 
