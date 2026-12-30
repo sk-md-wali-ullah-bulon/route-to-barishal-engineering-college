@@ -1292,8 +1292,10 @@ export function App() {
     g.trawlerPaid = true;
     g.onBoat = true;
     g.vehicle = "none";
-    g.objective = "⛵ ট্রলার তুমিই চালাও! ◀ ▶ পাশে সরাও, ⬆ জোরে, ⬇ আস্তে — coin ধরো!";
-    shout("মাঝি ভাই", `${callName()} রে, ৫ টাহা পাইছি, গেলো রে গেলো! নদীর হাওয়া খাও, চরকাউয়া সামনেই।`);
+    g.objective = "⛵ মাঝি মামা ট্রলার চালাচ্ছে — তুমি বসে নদীর হাওয়া খাও, coin ধরো!";
+    g.lane = 1; // trawler majhi mama chalay, player lane bodlay na
+    g.breakFx = { x: g.x + 60, lane: 1, kind: "trawlerFare", label: `⛵ ট্রলার ভাড়া −৫ টাকা · বাকি ${g.taka} টাকা`, startedAt: performance.now(), until: performance.now() + 2600 };
+    shout("মাঝি মামা", `${callName()} রে, ট্রলার ভাড়া ৫ টাহা কাটা গেলো! তুমি বইসা হাওয়া খাও, মুই-ই চালাইতেছি — চরকাউয়া সামনেই।`);
     playSfx("whistleUp", { volume: 0.65 }); positiveSfx();
     startTrawlerEngine();
     // Majh nodite pouchaile chhele nijei bolbe (bn-BD Pradeep voice)
@@ -1530,18 +1532,13 @@ export function App() {
   const changeLane = useCallback((delta: -1 | 1) => {
     const g = gameRef.current;
     if (modalRef.current || pausedRef.current || g.finished || g.gameOver) return;
+    if (g.onBoat) return; // trawler majhi mama chalay, player lane bodlay na
     const next = Math.max(0, Math.min(2, g.lane + delta));
     if (next === g.lane) {
       playSfx("buzzer", { volume: 0.32, rate: 1.7 });
       return;
     }
     g.lane = next;
-    // Trawler-e lane bodlano mane trawler pashe sorano: panir splash particle
-    if (g.onBoat) {
-      for (let i = 0; i < 14; i++) {
-        g.particles.push({ x: g.x - 70 + Math.random() * 140, y: GROUND + 16 + (g.lanePos - 1) * 22, vx: -delta * (80 + Math.random() * 120), vy: -Math.random() * 90, life: 0.6, color: "#bfeaf7", size: 3 + Math.random() * 4.5 });
-      }
-    }
     playSfx("whistleUp", { volume: 0.34, rate: delta < 0 ? 0.9 : 1.35 });
     for (let i = 0; i < 7; i++) {
       g.particles.push({ x: g.x - 40 + Math.random() * 80, y: g.y + 12, vx: -delta * (60 + Math.random() * 90), vy: -Math.random() * 50, life: 0.5, color: "#d9c7a7", size: 3.5 + Math.random() * 4 });
@@ -1555,12 +1552,6 @@ export function App() {
 
   const jump = useCallback(() => {
     const g = gameRef.current;
-    if (g.onBoat && !modalRef.current && !pausedRef.current) {
-      // Trawler-e up mane engine jore: kichukkhon speed bere jabe
-      g.boatBoostUntil = performance.now() + 1400;
-      if (trawlerEngineRef.current) trawlerEngineRef.current.playbackRate = 1.25;
-      window.setTimeout(() => { if (trawlerEngineRef.current) trawlerEngineRef.current.playbackRate = 1; }, 1400);
-    }
     const floor = g.onBoat ? GROUND - 26 + (g.lanePos - 1) * 22 : laneGroundY(g.lanePos);
     if (g.y >= floor - 1 && !modalRef.current && !pausedRef.current) {
       g.vy = -555; // chhoto laaf: chhagol/gorto par hotei jothesto, lafalafi kom
@@ -1577,12 +1568,6 @@ export function App() {
     const g = gameRef.current;
     if (modalRef.current || pausedRef.current) return;
     const floor = g.onBoat ? GROUND - 26 + (g.lanePos - 1) * 22 : laneGroundY(g.lanePos);
-    if (g.onBoat) {
-      // Trawler-e down mane engine aste: speed kome jabe kichukkhon
-      g.brakeUntil = performance.now() + 1100;
-      if (trawlerEngineRef.current) trawlerEngineRef.current.playbackRate = 0.78;
-      window.setTimeout(() => { if (trawlerEngineRef.current) trawlerEngineRef.current.playbackRate = 1; }, 1100);
-    }
     if (g.y < floor - 1) { g.vy = Math.max(g.vy, 620); }
     else { g.boostHeld = false; if (!g.onBoat) g.brakeUntil = performance.now() + 650; }
     playSfx("bonk", { volume: 0.35, rate: 1.3 });
@@ -1761,14 +1746,13 @@ export function App() {
           let vx = 0;
           if (g.onBoat) {
             g.energy = Math.max(0, g.energy - 0.22 * dt); // trawler-e boshe rest, energy kom kome
-            const boatSpeed = now < g.brakeUntil ? 0.5 : now < g.boatBoostUntil ? 1.65 : 1;
-            vx = 360 * DIFFICULTY_CFG[g.difficulty].timeMult * boatSpeed;
+            vx = 360 * DIFFICULTY_CFG[g.difficulty].timeMult; // majhi mama nijei chalay, ek gotite
             g.facing = 1;
             if (g.x >= CHARKAUA_X - 100) {
               g.onBoat = false;
               stopTrawlerEngine();
               g.objective = "চরকাউয়া পৌঁছেছ — College-এর ভ্যান বা রিক্সা, যেটায় খুশি ওঠো";
-              shout("মাঝি ভাই", `${callName()} রে, চরকাউয়ায় চলে আসছি! সাবধানে নামো, ভ্যান-রিক্সার পোলাপান ডাকতেছে!`);
+              shout("মাঝি মামা", `${callName()} রে, চরকাউয়ায় চলে আসছি! সাবধানে নামো, ভ্যান-রিক্সার পোলাপান ডাকতেছে!`);
             }
           } else {
             // Gari nije nije samne jay; tumi sudhu lane bodlao, chhoto laaf
@@ -2542,8 +2526,8 @@ export function App() {
                 {modal === "trawler" && (
                   <>
                     <h2 className="font-display text-2xl font-bold">⛵ লঞ্চঘাট — নদী পার</h2>
-                    <p className="mt-1 text-[var(--dim)]">মাঝি ভাই ট্রলার নিয়ে ready। নদী পার হতে ভাড়া মাত্র ৫ টাকা।</p>
-                    <button type="button" onClick={payTrawler} className="mt-4 w-full rounded-2xl bg-[#0e7c86] px-4 py-3 font-bold text-white">৫ টাকা দিয়ে ট্রলারে ওঠো</button>
+                    <p className="mt-1 text-[var(--dim)]">মাঝি মামা ট্রলার নিয়ে ready, মামাই চালাবে — তুমি শুধু বসে থাকবে। নদী পার হতে ভাড়া মাত্র <strong>৫ টাকা</strong> কাটা যাবে।</p>
+                    <button type="button" onClick={payTrawler} className="mt-4 w-full rounded-2xl bg-[#0e7c86] px-4 py-3 font-bold text-white">⛵ ৫ টাকা ভাড়া দিয়ে ট্রলারে ওঠো</button>
                   </>
                 )}
                 {modal === "fare2" && (
@@ -3254,7 +3238,7 @@ export function App() {
           </ol>
           <ul className="mt-4 grid gap-2 font-medium sm:grid-cols-2">
             <li className="rounded-2xl bg-[var(--bg)] p-3">🛺 নথুল্লাবাদ → লঞ্চঘাট: ভ্যান ৩০, রিক্সা ৬০ — দরকষাকষিতে উরুম ধুরুম, শেষে ৫০! মাঝে BM College, জেলখানা মোড়, নতুন বাজার, সদর রোড, কাকলীর মোড় — প্রতিটা stoppage-এ ঘোষণা! 📍</li>
-            <li className="rounded-2xl bg-[var(--bg)] p-3">⛵ লঞ্চঘাট → চরকাউয়া: মাত্র ৫ টাকার ট্রলার, আর ট্রলারটা তুমিই চালাবে — ◀ ▶ পাশে সরাও, ⬆ জোরে, ⬇ আস্তে! পাশে আরও ট্রলার ঘুরবে 😂</li>
+            <li className="rounded-2xl bg-[var(--bg)] p-3">⛵ লঞ্চঘাট → চরকাউয়া: মাত্র ৫ টাকার ট্রলার, মাঝি মামাই চালাবে — তুমি বসে নদীর হাওয়া খাবে! পাশে আরও ট্রলার ঘুরবে 😂</li>
             <li className="rounded-2xl bg-[var(--bg)] p-3">🎓 চরকাউয়া → College: ভ্যানে student ভাড়া দিনে ২০, রাতে ৩০ (গ্যাঞ্জামে ৫ কম), রিক্সায় ৫০! জিরো পয়েন্ট, দিনারের পোল, দুর্গাপুর হাট হয়ে যাবে।</li>
             <li className="rounded-2xl bg-[var(--bg)] p-3">🏫 Video-র mapping-এ 3D campus — brick gate, guardhouse, fence, paved pathway, lawn, Dept. of EEE & Engineering, Multipurpose Building, Naval Architecture & Marine, Girls Hall, Boys Hall, Library, canteen, পুকুর, মাঠ আর সব জায়গায় student! CT, quiz, আন্দোলন, চায়ের আড্ডা।</li>
             <li className="rounded-2xl bg-[var(--bg)] p-3">🚶 Campus থেকে বের হয়ে হেঁটে (ফ্রি), ভ্যানে (সাহেবেরহাট ১০ টাকা, লাহারহাট ২৫ টাকা) বা রিক্সায় (৬০ টাকা) — রায়পুরা, চরপত্তনিয়া, মোল্লারহাওলা, সাহেবেরহাট, টুঙ্গিবাড়িয়া হয়ে ফেরিঘাট!</li>
@@ -4421,11 +4405,11 @@ function drawSide(
       }
       ctx.restore();
     }
-    // tomar trawler: lane bodlale pashe sore (upor-nich), dheuye dole
+    // tomar trawler: majhi mama chalay, dheuye dole
     const boatX = g.onBoat || g.trawlerPaid ? Math.min(g.x, CHARKAUA_X - 120) : LAUNCHGHAT_X + 280;
     if (!g.trawlerPaid || g.onBoat) {
-      const laneOff = g.onBoat ? (g.lanePos - 1) * 22 : 0;
-      const tilt = g.onBoat ? (g.lane - g.lanePos) * 0.09 + Math.sin(now / 520) * 0.02 : Math.sin(now / 520) * 0.015;
+      const laneOff = 0; // majhi mama chalay, lane-e sore na
+      const tilt = Math.sin(now / 520) * 0.02; // dheuye halka dole
       ctx.save();
       ctx.translate(boatX, GROUND - 8 + laneOff + Math.sin(now / 380) * 3);
       ctx.rotate(tilt);
@@ -4452,8 +4436,8 @@ function drawSide(
       glowDot(ctx, 74, -20, 26, "rgba(255,205,90,0.95)", night ? 0.95 : 0.5);
       ctx.fillStyle = "#ffd93b";
       ctx.beginPath(); ctx.arc(74, -20, 6, 0, Math.PI * 2); ctx.fill();
-      // splashing wake — jore tanle fena beshi
-      const wakeBoost = now < g.boatBoostUntil ? 1.7 : now < g.brakeUntil && g.onBoat ? 0.5 : 1;
+      // splashing wake — majhi mamar engine-er fena
+      const wakeBoost = 1;
       ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 2.6;
       for (let i = 0; i < 4; i++) {
         ctx.beginPath(); ctx.arc(-74 - i * 24 * wakeBoost, 24 + Math.sin(now / 200 + i) * 2, (11 + i * 5) * wakeBoost, Math.PI * 1.05, Math.PI * 1.7); ctx.stroke();
@@ -4462,7 +4446,7 @@ function drawSide(
       if (g.onBoat) {
         ctx.font = '800 15px "Hind Siliguri", sans-serif'; ctx.textAlign = "center";
         ctx.fillStyle = night ? "#ffe9a8" : "#083f4d";
-        ctx.fillText("⛵ ◀ ▶ ট্রলার পাশে সরাও · ⬆ জোরে · ⬇ আস্তে", boatX, GROUND - 96 + laneOff);
+        ctx.fillText("⛵ মাঝি মামা চালাচ্ছে · ভাড়া ৫ টাকা", boatX, GROUND - 96 + laneOff);
       }
     }
   }

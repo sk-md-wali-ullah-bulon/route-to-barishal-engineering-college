@@ -2012,12 +2012,12 @@ export class Premium3D {
       db.group.rotation.z = Math.sin(now / 560 + db.off * 18) * 0.03;
     }
     if (g.onBoat) {
-      // trawler player-i chalay: lane bodlale trawler pashe sore, helano o hoy
-      this.boat.position.set(px, Math.sin(now / 380) * 0.09, pz);
-      this.boat.rotation.z = (g.lane - g.lanePos) * 0.14 + Math.sin(now / 520) * 0.02;
-      this.boat.rotation.y = (g.lane - g.lanePos) * -0.3;
+      // trawler majhi mama chalay: majher lane-e soja jay, dheuye halka dole
+      this.boat.position.set(0, Math.sin(now / 380) * 0.09, pz);
+      this.boat.rotation.z = Math.sin(now / 520) * 0.02;
+      this.boat.rotation.y = Math.sin(now / 900) * 0.03;
       this.playerRig.group.visible = true;
-      this.playerRig.group.position.set(px + 0.7, 0.72 + jumpH, pz + 0.5);
+      this.playerRig.group.position.set(0.7, 0.72 + jumpH, pz + 0.5);
       this.playerRig.group.rotation.y = Math.PI;
       poseSeated(this.playerRig, now, true);
       animateWalk(this.majhi, now / 240, false, 0.2);
