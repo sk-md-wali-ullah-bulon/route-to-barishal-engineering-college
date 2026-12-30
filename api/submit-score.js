@@ -5,6 +5,7 @@ export default async function handler(req, res) {
   const a = req.body ?? {};
   const fbLink = cleanFbLink(a.fbLink);
   if (
+    !(a.runId === undefined || a.runId === null || isStr(a.runId, 1, 80)) ||
     !isStr(a.name, 1, 40) ||
     !["student", "guest", "cr"].includes(a.playerType) ||
     !(a.batch === null || isIntIn(a.batch, 1, 9)) ||

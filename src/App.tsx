@@ -681,6 +681,7 @@ export function App() {
   const runIdRef = useRef("");
   const eventsRef = useRef<string[]>([]);
   const autoSubmittedRef = useRef(false);
+  const lastScoreSentRef = useRef<{ runId: string; score: number; at: number }>({ runId: "", score: -1, at: 0 });
   const rankRef = useRef<number | null>(null);
   const [commentText, setCommentText] = useState("");
   const [commentError, setCommentError] = useState("");
@@ -802,28 +803,49 @@ export function App() {
       });
   }, []);
 
-  const submit = useMutation({
-    mutationFn: () => {
-      const g = gameRef.current;
-      return api.submitScore({
-        name: name.trim(),
-        playerType,
-        batch: playerType !== "guest" ? batch : null,
-        dept: playerType !== "guest" ? dept : null,
-        mode,
-        score: g.finalScore,
+  // Silent: entering/playing is enough. The current run is upserted by
+  // runId as the score changes, so the name is on the leaderboard from
+  // the start and one run never creates duplicate rows. Nothing in the
+  // UI mentions this and there is no manual submit.
+  const autoSubmitScore = useCallback((force = false) => {
+    const runId = runIdRef.current;
+    const cfg = configRef.current;
+    const playerName = nameRef.current.trim();
+    if (!runId || !playerName) return;
+    const g = gameRef.current;
+    const score = g.finished
+      ? Math.max(0, g.finalScore)
+      : Math.max(0, Math.round((Math.max(0, g.points) + Math.max(0, g.taka) * 3 + g.stamps.length * 100) * DIFFICULTY_CFG[g.difficulty].scoreMult));
+    const now = Date.now();
+    const last = lastScoreSentRef.current;
+    if (!force && last.runId === runId && last.score === score) return;
+    if (!force && last.runId === runId && now - last.at < 4000) return;
+    lastScoreSentRef.current = { runId, score, at: now };
+    void api
+      .submitScore({
+        runId,
+        name: playerName,
+        playerType: cfg.playerType,
+        batch: cfg.playerType !== "guest" ? cfg.batch : null,
+        dept: cfg.playerType !== "guest" ? cfg.dept : null,
+        mode: cfg.mode,
+        score,
         timeSeconds: Math.max(1, Math.round(g.time)),
-        takaLeft: g.taka,
+        takaLeft: Math.max(0, Math.round(g.taka)),
+      })
+      .then((res) => {
+        if (runIdRef.current !== runId) return;
+        setSubmittedRank(res.rank);
+        rankRef.current = res.rank;
+        void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+      })
+      .catch(() => {
+        // Best-effort: allow the next tick to retry the same score.
+        if (lastScoreSentRef.current.runId === runId) {
+          lastScoreSentRef.current = { runId, score: -1, at: 0 };
+        }
       });
-    },
-    onSuccess: (res) => {
-      setSubmittedRank(res.rank);
-      rankRef.current = res.rank;
-      void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
-      sendLog("finished");
-    },
-    onError: () => {},
-  });
+  }, [queryClient]);
 
   const sendComment = useMutation({
     mutationFn: () =>
@@ -1207,6 +1229,7 @@ export function App() {
     setSubmittedRank(null);
     rankRef.current = null;
     autoSubmittedRef.current = false;
+    lastScoreSentRef.current = { runId: "", score: -1, at: 0 };
     setEarnedCoins(0);
     setDailyToast("");
     runIdRef.current = `r-${Math.random().toString(36).slice(2, 12)}-${Date.now().toString(36)}`;
@@ -1246,6 +1269,7 @@ export function App() {
     setSubmittedRank(null);
     rankRef.current = null;
     autoSubmittedRef.current = false;
+    lastScoreSentRef.current = { runId: "", score: -1, at: 0 };
     runIdRef.current = `r-${Math.random().toString(36).slice(2, 12)}-${Date.now().toString(36)}`;
     eventsRef.current = [
       `খেলা শুরু — ${playerType === "cr" ? `CR (বিনা পয়সায় খাটা কামলা) Batch ${batch} · ${dept}` : playerType === "student" ? `BEC Batch ${batch} · ${dept}` : "Guest"}, character: ${CHARACTERS.find((c) => c.id === charId)?.name ?? charId}, ${mode === "day" ? "দিনের বেলা" : "রাতের বেলা"}, format: ${difficulty}`,
@@ -1679,7 +1703,7 @@ export function App() {
     setEarnedCoins(reward);
     clearSavedRun();
     sendLog("finished");
-    submit.mutate();
+    autoSubmitScore(true);
   };
 
   // Daily challenge puron holei sathe sathe coin reward (dine ekbar)
@@ -1706,6 +1730,20 @@ export function App() {
     }, 15000);
     return () => window.clearInterval(id);
   }, [screen, sendLog]);
+
+  useEffect(() => {
+    if (screen !== "game") return;
+    autoSubmitScore(true);
+    const id = window.setInterval(() => autoSubmitScore(), 5000);
+    const onHide = () => autoSubmitScore(true);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
+    };
+  }, [screen, autoSubmitScore]);
 
   // ---- game loop ----
   useEffect(() => {
@@ -2748,21 +2786,9 @@ export function App() {
                         <span className="block text-sm font-bold">Home-এর shop থেকে rickshaw colour, bell, LED, dress কিনতে পারবে 🛍</span>
                       </p>
                     )}
-                    {submittedRank !== null ? (
+                    {submittedRank !== null && (
                       <p className="mt-4 rounded-2xl bg-[#e3f6e8] p-3 text-center font-bold text-[#14632e]">
                         🏅 Leaderboard-এ তোমার rank #{submittedRank}! 🎉
-                        <span className="block text-sm font-semibold">Score automatic উঠে গেছে — load করা লাগল না!</span>
-                      </p>
-                    ) : submit.isError ? (
-                      <div className="mt-4 rounded-2xl bg-[#fdecea] p-3 text-center">
-                        <p className="font-bold text-[#b3261e]">Score automatic উঠতে পারেনি, net-এর সমস্যা হতে পারে।</p>
-                        <button type="button" disabled={submit.isPending} onClick={() => submit.mutate()} className="mt-2 w-full rounded-2xl bg-[#0e7c86] px-4 py-3 font-bold text-white disabled:opacity-60">
-                          {submit.isPending ? "Save হচ্ছে…" : "🏅 আবার score পাঠাও"}
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="mt-4 animate-pulse rounded-2xl bg-[#e3f2f6] p-3 text-center font-bold text-[#084a51]">
-                        🏅 Score automatic leaderboard-এ উঠছে… load করা লাগবে না!
                       </p>
                     )}
                     <div className="mt-4 rounded-2xl bg-[var(--bg)] p-4 text-left">
@@ -3265,7 +3291,6 @@ export function App() {
 
         <section aria-label="Leaderboard" className="glass-card mt-6 rounded-[2rem] p-5">
           <h2 className="font-display text-2xl font-bold">🏅 Leaderboard</h2>
-          <p className="mt-1 text-sm text-[var(--dim)]">🔄 Game শেষ হলেই score নিজে নিজেই এখানে আসবে — load করা লাগবে না!</p>
           {leaderboard.isPending ? (
             <p className="mt-2 text-[var(--dim)]">Score লোড হচ্ছে…</p>
           ) : leaderboard.isError ? (

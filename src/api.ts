@@ -84,6 +84,7 @@ export const api = {
     request<{ scores: ScoreRow[] }>(`/api/leaderboard?limit=${args.limit}`),
 
   submitScore: (args: {
+    runId?: string;
     name: string;
     playerType: "student" | "guest" | "cr";
     batch: number | null;

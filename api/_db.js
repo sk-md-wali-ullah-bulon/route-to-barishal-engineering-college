@@ -86,6 +86,8 @@ async function ensureTables() {
         last_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
       ALTER TABLE scores ADD COLUMN IF NOT EXISTS fb_link TEXT;
+      ALTER TABLE scores ADD COLUMN IF NOT EXISTS run_id TEXT;
+      CREATE UNIQUE INDEX IF NOT EXISTS scores_run_id_idx ON scores (run_id) WHERE run_id IS NOT NULL;
       ALTER TABLE comments ADD COLUMN IF NOT EXISTS fb_link TEXT;
       ALTER TABLE play_logs ADD COLUMN IF NOT EXISTS fb_link TEXT;
     `);
@@ -138,24 +140,38 @@ export async function insertScore(a) {
   const dept = a.playerType !== "guest" ? a.dept : null;
   if (dbMode() === "postgres") {
     const { rows } = await query(
-      `INSERT INTO scores (name, player_type, batch, dept, mode, score, time_seconds, taka_left, fb_link)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-      [a.name, a.playerType, batch, dept, a.mode, a.score, a.timeSeconds, a.takaLeft, a.fbLink ?? null],
+      `INSERT INTO scores (run_id, name, player_type, batch, dept, mode, score, time_seconds, taka_left, fb_link)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       ON CONFLICT (run_id) WHERE run_id IS NOT NULL DO UPDATE SET
+         name=EXCLUDED.name, player_type=EXCLUDED.player_type, batch=EXCLUDED.batch,
+         dept=EXCLUDED.dept, mode=EXCLUDED.mode,
+         score=GREATEST(scores.score, EXCLUDED.score),
+         time_seconds=EXCLUDED.time_seconds, taka_left=EXCLUDED.taka_left,
+         fb_link=COALESCE(EXCLUDED.fb_link, scores.fb_link)
+       RETURNING id, score`,
+      [a.runId ?? null, a.name, a.playerType, batch, dept, a.mode, a.score, a.timeSeconds, a.takaLeft, a.fbLink ?? null],
     );
     const id = rows[0].id;
     const rankRes = await query(
       "SELECT COUNT(*)::int AS n FROM scores WHERE score > $1 OR (score = $1 AND id < $2)",
-      [a.score, id],
+      [rows[0].score, id],
     );
     return { id, rank: rankRes.rows[0].n + 1 };
   }
   const s = mem();
-  const row = {
-    id: s.nextId++, name: a.name, playerType: a.playerType, batch, dept,
-    mode: a.mode, score: a.score, timeSeconds: a.timeSeconds,
-    takaLeft: a.takaLeft, fbLink: a.fbLink ?? null, createdAt: new Date().toISOString(),
-  };
-  s.scores.push(row);
+  let row = a.runId ? s.scores.find((r) => r.runId === a.runId) : null;
+  if (row) {
+    Object.assign(row, { name: a.name, playerType: a.playerType, batch, dept, mode: a.mode,
+      score: Math.max(row.score, a.score), timeSeconds: a.timeSeconds, takaLeft: a.takaLeft,
+      fbLink: a.fbLink ?? row.fbLink ?? null });
+  } else {
+    row = {
+      id: s.nextId++, runId: a.runId ?? null, name: a.name, playerType: a.playerType, batch, dept,
+      mode: a.mode, score: a.score, timeSeconds: a.timeSeconds,
+      takaLeft: a.takaLeft, fbLink: a.fbLink ?? null, createdAt: new Date().toISOString(),
+    };
+    s.scores.push(row);
+  }
   const rank = [...s.scores].sort((x, y) => y.score - x.score || y.id - x.id)
     .findIndex((r) => r.id === row.id) + 1;
   return { id: row.id, rank };
