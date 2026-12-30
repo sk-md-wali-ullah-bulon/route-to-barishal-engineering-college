@@ -2773,13 +2773,13 @@ export function App() {
                       )}
                       <div className="mt-4 rounded-2xl bg-[var(--surface)] p-3 ring-1 ring-[var(--border)]">
                         <h4 className="font-display text-base font-bold">📸 Campus-এর ছবি/ভিডিও upload করো (এই comment box-এর ভিতরেই)</h4>
-                        <p className="mt-1 text-sm font-medium">ছবি/ভিডিও select করো (সর্বোচ্চ 25MB), তারপর নিচের Drive form-টা এই box-এর ভিতরেই খুলবে — ওখানে একই file select করে submit করলেই সরাসরি owner-এর Google Drive-এ যাবে। Google-এর security-র জন্য file-টা form-এ আরেকবার select করতে হয়।</p>
+                        <p className="mt-1 text-sm font-medium">ছবি/ভিডিও select করো (সর্বোচ্চ 100MB), তারপর নিচের Drive form-টা এই box-এর ভিতরেই খুলবে — ওখানে একই file select করে submit করলেই সরাসরি owner-এর Google Drive-এ যাবে। Google-এর security-র জন্য file-টা form-এ আরেকবার select করতে হয়।</p>
                         <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-[#0f9d58] bg-[#e6f4ea] px-4 py-3 text-center font-bold text-[#14632e]">
-                          📤 ছবি/ভিডিও select করো (image/video, max 25MB)
+                          📤 ছবি/ভিডিও select করো (image/video, max 100MB)
                           <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => {
                             const files = Array.from(e.target.files ?? []);
-                            const bad = files.find((f) => f.size > 25 * 1024 * 1024 || !(f.type.startsWith("image/") || f.type.startsWith("video/")));
-                            if (bad) { setUploadError(`"${bad.name}" চলবে না — শুধু image/video, সর্বোচ্চ 25MB।`); setUploadNames([]); return; }
+                            const bad = files.find((f) => f.size > 100 * 1024 * 1024 || !(f.type.startsWith("image/") || f.type.startsWith("video/")));
+                            if (bad) { setUploadError(`"${bad.name}" চলবে না — শুধু image/video, সর্বোচ্চ 100MB।`); setUploadNames([]); return; }
                             setUploadError(""); setUploadNames(files.map((f) => `${f.name} (${(f.size / 1024 / 1024).toFixed(1)} MB)`));
                             if (files.length) setShowDriveForm(true);
                           }} />
