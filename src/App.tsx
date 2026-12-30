@@ -2950,7 +2950,7 @@ export function App() {
                 ✨ PREMIUM 3D EDITION · 😂 totally funny game!
               </p>
               <h1 className="font-display title-shine mt-2 text-[1.7rem] leading-tight font-extrabold sm:text-5xl">
-                BEC Survival Mission<span className="mt-1 block text-lg font-bold text-white/90 sm:text-2xl">মামা, সিজি কত? · Route to Barishal Engineering College</span>
+                BEC Survival Mission<span className="mt-1 block text-lg font-bold text-white/90 sm:text-2xl">Route to Barishal Engineering College · নথুল্লাবাদ থেকে লাহারহাট</span>
               </h1>
               <p className="mt-2 text-3xl" aria-hidden>
                 <span className="floaty inline-block">🛺</span>{" "}

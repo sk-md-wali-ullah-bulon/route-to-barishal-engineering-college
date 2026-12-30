@@ -9,7 +9,7 @@ import "./theme.css";
 // ছবিটা front page-এ দেখানো হয় না — শুধু share preview-এর জন্য।
 // index.html-এও একই ছবির static og:image tag আছে crawler-দের জন্য।
 function setShareImageMeta() {
-  const absolute = new URL("/thumbnail-mama-cg.jpg?v=20261230f", document.baseURI).href;
+  const absolute = new URL("/thumbnail-bec-survival.jpg?v=20261230g", document.baseURI).href;
   const tags: Array<[string, string]> = [
     ['meta[property="og:image"]', "og:image"],
     ['meta[name="twitter:image"]', "twitter:image"],
