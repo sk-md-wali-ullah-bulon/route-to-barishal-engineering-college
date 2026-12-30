@@ -772,11 +772,16 @@ export class Premium3D {
     this.dangerStrip.visible = false;
     this.scene.add(this.dangerStrip);
 
-    // player + vehicles (character is deliberately SMALL in frame)
+    // player + vehicles — owner 30 Dec: "main character ta ke ektu boro koro".
+    // Character/rickshaw/van 1.35x boro, kintu camera upor theke tai samner
+    // bus/gari kon lane-e ase ekhono clear dekha jay, view block hoy na.
     this.playerRig = makePerson("#0e7c86", "#c68642");
     this.rickshaw = makeRickshaw(makePerson("#0e7c86", "#c68642"));
     this.van = makeVan(makePerson("#0e7c86", "#c68642"));
     // share the visible passenger rig with the walking rig look via cfg sync
+    this.playerRig.group.scale.setScalar(1.35);
+    this.rickshaw.group.scale.setScalar(1.35);
+    this.van.group.scale.setScalar(1.35);
     this.scene.add(this.playerRig.group, this.rickshaw.group, this.van.group);
     // Shop LED: payer niche rongin alo + glow ring (kena thaklei jolbe)
     this.ledRing = new THREE.Mesh(
@@ -1860,7 +1865,7 @@ export class Premium3D {
       }
     }
 
-    // ---- player / vehicle placement (small character, big world) ----
+    // ---- player / vehicle placement (boro main character, upor theke camera) ----
     this.syncRigLook(this.playerRig, cfg);
     this.syncRigLook(this.rickshaw.passenger, cfg);
     this.syncRigLook(this.van.passenger, cfg);

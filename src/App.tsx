@@ -380,7 +380,7 @@ interface GameState {
   // Jore tan (owner): button chepe dhore rakhlei gati bare (boostFactor
   // 1 theke ~2.3), chharlei aste aste kome. Jore tan dile energy-o beshi
   // khay, tai Honey Nut kheye sokti rakhte hobe. Energy 0 hole tan hobe na.
-  boostHeld: boolean; boostFactor: number; boostShoutAt: number; boostCount: number;
+  boostHeld: boolean; boostFactor: number; brakeUntil: number; boostShoutAt: number; boostCount: number;
 }
 
 function freshGame(difficulty: Difficulty = "medium"): GameState {
@@ -443,7 +443,7 @@ function freshGame(difficulty: Difficulty = "medium"): GameState {
     energy: 100, honeyCount: 0, nextHoneyShoutAt: 0, honeyVoiceIdx: 0,
     nearMissCount: 0, warningVoiceIdx: 0,
     breakFx: null, bumpCount: 0,
-    boostHeld: false, boostFactor: 1, boostShoutAt: 0, boostCount: 0,
+    boostHeld: false, boostFactor: 1, brakeUntil: 0, boostShoutAt: 0, boostCount: 0,
     dialogue: "লঞ্চঘাট যাইবেন? ভ্যানে ৩০ টাহা, রিক্সায় ৬০ টাহা!", speaker: "ভ্যানওয়ালা মামা",
     objective: "নথুল্লাবাদ থেকে লঞ্চঘাটের গাড়ি ঠিক করো",
   };
@@ -1221,7 +1221,7 @@ export function App() {
     logEvent(vehicle === "van" ? `ভ্যানে উঠল, ভাড়া ${fare} টাকা` : `রিক্সায় উঠল, ভাড়া ${fare} টাকা`);
     g.boostUntilX = LAUNCHGHAT_X;
     g.boost = 1;
-    g.objective = "খুব সহজ: শুধু ◀ বামে আর ▶ ডানে — এই দুই button-ই আসল! উপর থেকে দেখো, সামনে গাড়ি কোন lane-এ আসতেছে বুঝে lane বদলাও।";
+    g.objective = "খুব সহজ: ◀ বামে ▶ ডানে lane বদলাও, ⬆ লাফ, ⬇ নিচে নামো/ধীরে। উপর থেকে দেখো, সামনে গাড়ি কোন lane-এ আসতেছে বুঝে সরে যাও।";
     const nm = callName();
     shout(vehicle === "van" ? "ভ্যানওয়ালা মামা" : "রিক্সাওয়ালা",
       vehicle === "van" ? `${nm} রে, ওডো ওডো, পোলাপানের লগে বও! গেলো রে গেলো, ৩০ টাহায় লঞ্চঘাট!` : fare === 50 ? `ঠিক আছে ${nm}, ৫০ টাহাতেই রাজি! পেছনে বও, গেলো রে গেলো, চুল উইড়্যা যাইবো!` : `${nm}, ৬০ টাহা পাইছি! পেছনের সিটে বও, গেলো রে গেলো, রকেটের গতিতে লঞ্চঘাট!`);
@@ -1518,6 +1518,17 @@ export function App() {
     }
   }, [playSfx]);
 
+  // Down button: laf theke taratari niche namo, matite thakle ektu dhire
+  // (brake) — bus/gari dekhle lane bodlanor somoy paowa jay, easy lage.
+  const pressDown = useCallback(() => {
+    const g = gameRef.current;
+    if (modalRef.current || pausedRef.current) return;
+    const floor = g.onBoat ? GROUND - 26 : laneGroundY(g.lanePos);
+    if (g.y < floor - 1) { g.vy = Math.max(g.vy, 620); }
+    else { g.boostHeld = false; g.brakeUntil = performance.now() + 650; }
+    playSfx("bonk", { volume: 0.35, rate: 1.3 });
+  }, [playSfx]);
+
   // Jore tan (owner): button chepe dhore rakhlei gari/hete jawa jore
   // tanbe, chharlei gati aste aste kome asbe. Energy beshi khabe, tai
   // Honey Nut na khele tired hoye tan bondho hoye jabe.
@@ -1651,6 +1662,7 @@ export function App() {
       if (e.key === "ArrowLeft" || e.key === "a") { e.preventDefault(); changeLane(-1); }
       if (e.key === "ArrowRight" || e.key === "d") { e.preventDefault(); changeLane(1); }
       if (e.key === "ArrowUp" || e.key === "w" || e.key === " ") { e.preventDefault(); jump(); }
+      if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); pressDown(); }
       if (e.key === "Enter" || e.key === "e") actionBtn();
       if (e.key === "Shift" || e.key === "f" || e.key === "F") { e.preventDefault(); setBoost(true); }
       if (e.key === "v" || e.key === "V") cycleView();
@@ -1711,7 +1723,7 @@ export function App() {
             // Jore tan: chepe dhore rakhle gati ~2.3 gun (campus-e ~1.9
             // gun dour), chharlei aste aste kome. Tan dile energy-o beshi
             // khay — Honey Nut na khele tired hoye tan bondho.
-            const boostTarget = g.boostHeld && g.energy > 0 ? (inCampus ? 1.9 : 2.3) : 1;
+            const boostTarget = performance.now() < g.brakeUntil ? 0.45 : g.boostHeld && g.energy > 0 ? (inCampus ? 1.9 : 2.3) : 1;
             const boostRate = boostTarget > g.boostFactor ? 2.4 : 3.2;
             g.boostFactor += Math.max(-boostRate * dt, Math.min(boostRate * dt, boostTarget - g.boostFactor));
             const drain = inCampus ? 0.85 : g.vehicle === "rickshaw" ? 0.72 : g.vehicle === "van" ? 0.5 : 1.05;
@@ -2277,7 +2289,7 @@ export function App() {
       window.removeEventListener("keyup", ku);
       gameRef.current.boostHeld = false;
     };
-  }, [screen, jump, actionBtn, enterCollege, say, shout, callName, playSfx, positiveSfx, levelUpSound, buzzerSound, sadSfx, setModal, sayClip, logEvent, applyLifeLoss, playCommentVoice, changeLane, cycleView, bell, carHorn, crashSfx, honeySfx, mooSfx, cawSfx, setBoost]);
+  }, [screen, jump, pressDown, actionBtn, enterCollege, say, shout, callName, playSfx, positiveSfx, levelUpSound, buzzerSound, sadSfx, setModal, sayClip, logEvent, applyLifeLoss, playCommentVoice, changeLane, cycleView, bell, carHorn, crashSfx, honeySfx, mooSfx, cawSfx, setBoost]);
 
   const togglePause = () => {
     setPaused((p) => { pausedRef.current = !p; return !p; });
@@ -2310,6 +2322,7 @@ export function App() {
       const dy = e.clientY - s.y;
       if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) changeLane(dx < 0 ? -1 : 1);
       else if (dy < -36) jump();
+      else if (dy > 36) pressDown();
     },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   };
@@ -2802,30 +2815,32 @@ export function App() {
           </p>
         </div>
 
-        <div className="pb-safe mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-3 py-2 select-none sm:px-4">
-          {/* Boro left/right lane button, thumb-e shohoj. Down button nai. */}
-          <div className="flex gap-2 sm:gap-3">
-            <button type="button" aria-label="বাম lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(-1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control font-display h-[4.5rem] w-[4.5rem] touch-none rounded-full text-3xl font-bold text-white sm:h-24 sm:w-24 sm:text-5xl">◀<span className="block text-sm">বামে</span></button>
-            <button type="button" aria-label="ডান lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control premium-control-main font-display h-[4.5rem] w-[4.5rem] touch-none rounded-full text-3xl font-bold text-white sm:h-24 sm:w-24 sm:text-5xl">▶<span className="block text-sm">ডানে</span></button>
+        <div className="pb-safe mx-auto flex w-full max-w-5xl items-end justify-between gap-2 px-3 py-2 select-none sm:px-4">
+          {/* Easy D-pad: bame/dane boro, upore laf, niche namo/dhire — sob thumb-e */}
+          <div className="grid grid-cols-3 items-center gap-1.5 sm:gap-2" aria-label="খেলার control">
+            <span />
+            <button type="button" aria-label="উপরে লাফ দাও" onPointerDown={(e) => { e.preventDefault(); jump(); }} onContextMenu={(e) => e.preventDefault()} className="premium-control premium-control-fire font-display h-14 w-14 touch-none rounded-full text-2xl font-bold text-white sm:h-16 sm:w-16">⬆<span className="block text-[0.65rem] leading-none">লাফ</span></button>
+            <span />
+            <button type="button" aria-label="বাম lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(-1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control font-display h-[4.2rem] w-[4.2rem] touch-none rounded-full text-3xl font-bold text-white sm:h-20 sm:w-20 sm:text-4xl">◀<span className="block text-xs">বামে</span></button>
+            <button type="button" aria-label="নিচে নামো বা ধীরে যাও" onPointerDown={(e) => { e.preventDefault(); pressDown(); }} onContextMenu={(e) => e.preventDefault()} className="premium-control font-display h-14 w-14 touch-none rounded-full text-2xl font-bold text-white sm:h-16 sm:w-16">⬇<span className="block text-[0.65rem] leading-none">নিচে</span></button>
+            <button type="button" aria-label="ডান lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control premium-control-main font-display h-[4.2rem] w-[4.2rem] touch-none rounded-full text-3xl font-bold text-white sm:h-20 sm:w-20 sm:text-4xl">▶<span className="block text-xs">ডানে</span></button>
           </div>
-          {/* Jore tan: chepe dhore rakhlei gati bare, chharlei kome */}
-          <button
-            type="button"
-            aria-label="জোরে টান দাও — button চেপে ধরে রাখলে গতি বাড়বে, ছেড়ে দিলে কমবে। Energy বেশি খাবে, Honey Nut খেয়ে শক্তি রাখো"
-            aria-pressed={hud.boostFactor > 1.15}
-            onPointerDown={(e) => { e.preventDefault(); setBoost(true); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture na holeo tan cholbe */ } }}
-            onPointerUp={() => setBoost(false)}
-            onPointerCancel={() => setBoost(false)}
-            onLostPointerCapture={() => setBoost(false)}
-            onContextMenu={(e) => e.preventDefault()}
-            className={`premium-control premium-control-fire font-display h-16 w-[4.6rem] touch-none rounded-full text-sm sm:h-20 sm:text-base font-extrabold text-white select-none sm:w-32 ${hud.boostFactor > 1.15 ? "scale-95 ring-4 ring-[#ffd93b]" : ""}`}
-          >
-            🔥 জোরে টান
-            <span className="block text-xs font-bold">{hud.boostFactor > 1.15 ? `🚀 ×${hud.boostFactor.toFixed(1)} গতি!` : "চেপে ধরো"}</span>
-          </button>
-          <div className="flex gap-2 sm:gap-3">
+          <div className="flex flex-col items-center gap-2">
             <button type="button" aria-label="হর্ন বাজাও, কাক তাড়াও বা কথা বলো" onClick={actionBtn} className="premium-control premium-control-gold font-display h-14 w-14 rounded-full text-sm font-bold text-[#4a3500] sm:h-16 sm:w-16">📣<span className="block text-xs">হর্ন</span></button>
-            <button type="button" aria-label="ছোট লাফ দাও" onPointerDown={(e) => { e.preventDefault(); jump(); }} onContextMenu={(e) => e.preventDefault()} className="premium-control premium-control-fire font-display h-14 w-14 touch-none rounded-full text-sm font-bold text-white sm:h-16 sm:w-16">⬆<span className="block text-xs">লাফ</span></button>
+            <button
+              type="button"
+              aria-label="জোরে টান দাও — button চেপে ধরে রাখলে গতি বাড়বে, ছেড়ে দিলে কমবে। Energy বেশি খাবে, Honey Nut খেয়ে শক্তি রাখো"
+              aria-pressed={hud.boostFactor > 1.15}
+              onPointerDown={(e) => { e.preventDefault(); setBoost(true); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture na holeo tan cholbe */ } }}
+              onPointerUp={() => setBoost(false)}
+              onPointerCancel={() => setBoost(false)}
+              onLostPointerCapture={() => setBoost(false)}
+              onContextMenu={(e) => e.preventDefault()}
+              className={`premium-control premium-control-fire font-display h-16 w-24 touch-none rounded-full text-sm sm:h-20 sm:text-base font-extrabold text-white select-none sm:w-32 ${hud.boostFactor > 1.15 ? "scale-95 ring-4 ring-[#ffd93b]" : ""}`}
+            >
+              🔥 জোরে টান
+              <span className="block text-xs font-bold">{hud.boostFactor > 1.15 ? `🚀 ×${hud.boostFactor.toFixed(1)} গতি!` : "চেপে ধরো"}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -4517,7 +4532,7 @@ function drawSide(
     ctx.rotate(stumbleTilt + (g.y < GROUND - 4 ? -0.06 : 0));
     ctx.translate(-g.x, -(g.y + 14));
     if (cfg.ledColor) ledGlow(ctx, g.x, laneGroundY(g.lanePos) + 18, 105, cfg.ledColor, now);
-    drawVehicle(ctx, g.vehicle, g.x, g.y + 14, now, passenger, g.moving, false, 0.78, g.vehicle === "rickshaw" ? cfg.rickshawColor : null);
+    drawVehicle(ctx, g.vehicle, g.x, g.y + 14, now, passenger, g.moving, false, 1.0, g.vehicle === "rickshaw" ? cfg.rickshawColor : null);
     ctx.restore();
     // soft shadow shrinks while airborne + veja rastay garir reflection
     const shScale = Math.max(0.45, 1 - (laneGroundY(g.lanePos) - g.y) / 320);
@@ -4538,7 +4553,7 @@ function drawSide(
     softShadow(ctx, g.x, laneGroundY(g.lanePos) + 12, 40, 0.28);
     drawPerson(ctx, g.x, g.y + 6, {
       shirt: passenger.shirt, skin: passenger.skin, pants: passenger.pants,
-      phase: g.runPhase, facing: g.facing, kind: cfg.charId, moving: g.moving && g.y >= laneGroundY(g.lanePos) - 2, scale: 0.78,
+      phase: g.runPhase, facing: g.facing, kind: cfg.charId, moving: g.moving && g.y >= laneGroundY(g.lanePos) - 2, scale: 1.0,
     });
     ctx.restore();
   }
@@ -5366,8 +5381,8 @@ function drawPlayerPerspective(ctx: CanvasRenderingContext2D, g: GameState, cfg:
   ctx.save();
   ctx.translate(px, baseY + bounce);
   ctx.rotate(lean);
-  // Character onek chhoto: samne ki asche sob clear dekha jabe
-  ctx.scale(0.56, 0.56);
+  // Main character ektu boro (owner), tobu upor theke vision-e samne clear
+  ctx.scale(0.74, 0.74);
 
   const headBack = (x: number, y: number, r: number, hair: string) => {
     ctx.fillStyle = skin;
