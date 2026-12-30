@@ -605,6 +605,9 @@ export class Premium3D {
   private rickshaw: ReturnType<typeof makeRickshaw>;
   private van: ReturnType<typeof makeVan>;
   private boat = new THREE.Group();
+  private decoBoats: { group: THREE.Group; off: number; side: number; dir: number; speed: number }[] = [];
+  private riverTex: THREE.CanvasTexture | null = null;
+  private riverGlow: THREE.Mesh | null = null;
   private majhi: PersonRig;
   private trafficPool: { group: THREE.Group; kind: string; crow?: ReturnType<typeof makeCrow>; wheels?: THREE.Group[] }[] = [];
   private obstaclePool: { group: THREE.Group; kind: string; goat?: ReturnType<typeof makeGoat>; cow?: ReturnType<typeof makeCow> }[] = [];
@@ -742,18 +745,65 @@ export class Premium3D {
     mkRoad(-400, LAUNCHGHAT_X + 140); // up to the river ghat
     mkRoad(CHARKAUA_X - 160, FINISH_X + 700); // char to finish (campus plaza covers its stretch)
 
-    // river + ghats
+    // river + ghats — premium sundor nodi: dheu-er texture sore sore jay,
+    // godhuli surjer reflection, dui pare gachh, pashe decorative trawler
+    this.riverTex = canvasTexture(512, 512, (c) => {
+      const grad = c.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, "#35b6d9"); grad.addColorStop(0.5, "#1d9ec4"); grad.addColorStop(1, "#0e7c9e");
+      c.fillStyle = grad; c.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 240; i++) {
+        const x = hash01(i * 13) * 512; const y = hash01(i * 29) * 512;
+        c.strokeStyle = i % 4 === 0 ? "rgba(255,215,150,0.55)" : "rgba(255,255,255,0.5)";
+        c.lineWidth = 2 + hash01(i * 7) * 2;
+        c.beginPath(); c.arc(x, y, 12 + hash01(i * 3) * 22, Math.PI * 1.08, Math.PI * 1.92); c.stroke();
+      }
+      for (let i = 0; i < 130; i++) {
+        c.fillStyle = "rgba(255,240,190,0.75)";
+        c.fillRect(hash01(i * 17) * 512, hash01(i * 23) * 512, 3.4, 2);
+      }
+    });
+    this.riverTex.wrapS = this.riverTex.wrapT = THREE.RepeatWrapping;
+    this.riverTex.repeat.set(7, 5);
     const river = new THREE.Mesh(
       new THREE.PlaneGeometry(260, (CHARKAUA_X - LAUNCHGHAT_X - 240) * SCALE),
-      new THREE.MeshStandardMaterial({ color: "#1d9ec4", roughness: 0.14, metalness: 0.35 }),
+      new THREE.MeshStandardMaterial({ map: this.riverTex, color: "#bfe9f5", roughness: 0.1, metalness: 0.42 }),
     );
     river.rotation.x = -Math.PI / 2;
     river.position.set(0, 0.02, gz((LAUNCHGHAT_X + CHARKAUA_X) / 2));
     river.receiveShadow = true;
     this.scene.add(river);
+    // surjer reflection-er lomba ujjol poth panir upor
+    this.riverGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(15, (CHARKAUA_X - LAUNCHGHAT_X - 700) * SCALE),
+      new THREE.MeshBasicMaterial({ color: "#ffcf7d", transparent: true, opacity: 0.2, depthWrite: false }),
+    );
+    this.riverGlow.rotation.x = -Math.PI / 2;
+    this.riverGlow.position.set(17, 0.06, gz((LAUNCHGHAT_X + CHARKAUA_X) / 2));
+    this.scene.add(this.riverGlow);
     for (const gx of [LAUNCHGHAT_X - 40, CHARKAUA_X - 40]) {
       const ghat = box(13, 0.5, 2.2, mat("#8d5524", 0.85), 0, 0.22, gz(gx));
       this.scene.add(ghat);
+      for (const px of [-5.5, -2.5, 0.5, 3.5, 5.8]) {
+        this.scene.add(cyl(0.14, 0.14, 1.5, mat("#6d4c2f", 0.9), px, -0.2, gz(gx) + (gx < CHARKAUA_X - 100 ? -1.4 : 1.4), 8));
+      }
+      // hariken bati ghat-e
+      const lamp = sph(0.24, new THREE.MeshStandardMaterial({ color: "#ffd93b", emissive: "#ffb300", emissiveIntensity: 2.2 }), 5.2, 1.9, gz(gx));
+      this.scene.add(cyl(0.07, 0.07, 1.9, mat("#4e342e", 0.9), 5.2, 0.95, gz(gx), 8), lamp);
+    }
+    // dui pare gachh-jhop: nodi-r bank sundor hobe
+    for (let i = 0; i < 44; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const bx = side * (11 + hash01(i * 11) * 26);
+      const bz = gz(LAUNCHGHAT_X + 500 + hash01(i * 19) * (CHARKAUA_X - LAUNCHGHAT_X - 1000));
+      const th = 2.6 + hash01(i * 7) * 2.2;
+      const tree = new THREE.Group();
+      tree.add(cyl(0.16, 0.22, th * 0.55, mat("#5d4037", 0.95), 0, th * 0.27, 0, 8));
+      const leaf = mat(["#2e8b57", "#3d9970", "#57a773"][i % 3] ?? "#2e8b57", 0.9);
+      tree.add(sph(th * 0.42, leaf, 0, th * 0.78, 0));
+      tree.add(sph(th * 0.3, leaf, -th * 0.3, th * 0.6, 0.2));
+      tree.add(sph(th * 0.3, leaf, th * 0.3, th * 0.62, -0.2));
+      tree.position.set(bx, 0, bz);
+      this.scene.add(tree);
     }
 
     this.windowMat = new THREE.MeshStandardMaterial({ color: "#dff4f8", roughness: 0.2, metalness: 0.4, emissive: "#ffd93b", emissiveIntensity: 0 });
@@ -816,6 +866,44 @@ export class Premium3D {
     this.majhi.group.rotation.y = Math.PI;
     this.boat.add(this.majhi.group);
     this.scene.add(this.boat);
+    // Pasher decorative trawler: nodite ghure beray, kono kaj nai (owner)
+    const decoCfg = [
+      { off: 0.14, side: -9.5, dir: 1, speed: 0.010, roof: "#1565c0", hull: "#7a4a20", scale: 0.78 },
+      { off: 0.42, side: 10.5, dir: -1, speed: 0.008, roof: "#2e7d32", hull: "#6d4c2f", scale: 0.92 },
+      { off: 0.66, side: -13, dir: 1, speed: 0.013, roof: "#e4572e", hull: "#8d5524", scale: 0.66 },
+      { off: 0.85, side: 8.5, dir: -1, speed: 0.009, roof: "#7b2d8b", hull: "#5d4037", scale: 0.84 },
+    ];
+    for (const dc of decoCfg) {
+      const grp = new THREE.Group();
+      const hull = box(3.4, 0.7, 5.2, mat(dc.hull, 0.8), 0, 0.35, 0);
+      const bow = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.2, 4), mat(dc.hull, 0.8));
+      bow.rotation.x = -Math.PI / 2; bow.rotation.y = Math.PI / 4;
+      bow.position.set(0, 0.35, -3.4); bow.castShadow = true;
+      grp.add(hull, bow);
+      grp.add(box(3.0, 0.16, 2.6, mat(dc.roof, 0.6), 0, 2.15, 0.4));
+      for (const [px, pz] of [[-1.35, -0.7], [1.35, -0.7], [-1.35, 1.5], [1.35, 1.5]] as const) {
+        grp.add(cyl(0.06, 0.06, 1.5, mat("#6d4c2f", 0.85), px, 1.4, pz, 8));
+      }
+      const dm = makePerson("#37474f", "#8d5524", "#263238");
+      dm.backpack.visible = false;
+      dm.group.position.set(-0.9, 0.7, -1.7);
+      dm.group.rotation.y = Math.PI;
+      grp.add(dm.group);
+      const lamp = sph(0.17, new THREE.MeshStandardMaterial({ color: "#ffd93b", emissive: "#ffb300", emissiveIntensity: 2.4 }), 1.25, 1.55, -2.2);
+      grp.add(lamp);
+      // panite reflection-chhaya
+      const refl = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.4, 7.6),
+        new THREE.MeshBasicMaterial({ color: "#0f4a63", transparent: true, opacity: 0.32, depthWrite: false }),
+      );
+      refl.rotation.x = -Math.PI / 2;
+      refl.position.y = -0.32;
+      grp.add(refl);
+      grp.scale.setScalar(dc.scale);
+      grp.visible = false;
+      this.scene.add(grp);
+      this.decoBoats.push({ group: grp, off: dc.off, side: dc.side, dir: dc.dir, speed: dc.speed });
+    }
 
     // waiting vehicles at the stand
     this.waitingVan = makeVan(makePerson("#0e7c86", "#c68642")).group;
@@ -1902,16 +1990,42 @@ export class Premium3D {
       poseSeated(this.van.passenger, now, g.moving);
       for (const p of this.van.polapan) poseSeated(p, now + p.group.position.x * 300, g.moving);
     }
+    // nodi-r dheu sore, reflection jholkay
+    if (this.riverTex) {
+      this.riverTex.offset.set((now / 90000) % 1, (now / 52000) % 1);
+    }
+    if (this.riverGlow) {
+      const gm = this.riverGlow.material as THREE.MeshBasicMaterial;
+      gm.opacity = 0.15 + Math.sin(now / 420) * 0.06;
+      this.riverGlow.position.x = 17 + Math.sin(now / 900) * 1.6;
+    }
+    // decorative trawler gula pashe ghure beray
+    const nearRiver = g.x > LAUNCHGHAT_X - 2600 && g.x < CHARKAUA_X + 2600;
+    for (const db of this.decoBoats) {
+      db.group.visible = nearRiver;
+      if (!nearRiver) continue;
+      const span = CHARKAUA_X - LAUNCHGHAT_X - 1600;
+      const prog = ((db.off + (now * db.speed * db.dir) / 100000) % 1 + 1) % 1;
+      const bx = LAUNCHGHAT_X + 800 + prog * span;
+      db.group.position.set(db.side, Math.sin(now / 460 + db.off * 24) * 0.09, gz(bx));
+      db.group.rotation.y = db.dir === 1 ? 0 : Math.PI;
+      db.group.rotation.z = Math.sin(now / 560 + db.off * 18) * 0.03;
+    }
     if (g.onBoat) {
-      this.boat.position.set(px * 0.4, Math.sin(now / 380) * 0.09, pz);
+      // trawler player-i chalay: lane bodlale trawler pashe sore, helano o hoy
+      this.boat.position.set(px, Math.sin(now / 380) * 0.09, pz);
+      this.boat.rotation.z = (g.lane - g.lanePos) * 0.14 + Math.sin(now / 520) * 0.02;
+      this.boat.rotation.y = (g.lane - g.lanePos) * -0.3;
       this.playerRig.group.visible = true;
-      this.playerRig.group.position.set(px * 0.4 + 0.7, 0.72 + jumpH, pz + 0.5);
+      this.playerRig.group.position.set(px + 0.7, 0.72 + jumpH, pz + 0.5);
       this.playerRig.group.rotation.y = Math.PI;
       poseSeated(this.playerRig, now, true);
       animateWalk(this.majhi, now / 240, false, 0.2);
       this.majhi.armR.rotation.x = -1.2 + Math.sin(now / 300) * 0.5; // rowing
     } else if (this.boat.visible) {
       this.boat.position.set(0, Math.sin(now / 380) * 0.09, gz(g.trawlerPaid ? CHARKAUA_X - 320 : LAUNCHGHAT_X + 320));
+      this.boat.rotation.z = Math.sin(now / 520) * 0.02;
+      this.boat.rotation.y = 0;
     }
     // escort friend inside campus
     this.escortRig.group.visible = g.escort && inCampus;

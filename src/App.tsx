@@ -24,6 +24,7 @@ import animalHitClip from "./assets/voice/animal-hit.mp3";
 import roadCgCrushClip from "./assets/voice/road-cg-crush.mp3";
 import vanSeatClip from "./assets/voice/van-seat.mp3";
 import trawlerFishClip from "./assets/voice/trawler-fish.mp3";
+import trawlerKandaClip from "./assets/voice/trawler-kanda.mp3";
 import trafficJamClip from "./assets/voice/traffic-jam.mp3";
 import chaStallClip from "./assets/voice/cha-stall.mp3";
 import roadExamClip from "./assets/voice/road-exam.mp3";
@@ -61,6 +62,7 @@ import sadTromboneSfx from "./assets/sfx/sad-trombone.mp3";
 import slapSfx from "./assets/sfx/slap.mp3";
 import slideWhistleSfx from "./assets/sfx/slide-whistle-up.mp3";
 import whistleUpSfx from "./assets/sfx/whistle-up.mp3";
+import trawlerEngineSfx from "./assets/sfx/trawler-engine.mp3";
 import becLogo from "./assets/bec-logo.png";
 import becEmblem from "./assets/bec-emblem.png";
 import becCampus from "./assets/bec-campus.jpg";
@@ -113,6 +115,7 @@ const VOICE_CLIPS = {
   roadCgCrush: { src: roadCgCrushClip, speaker: "রিক্সাওয়ালা", text: "মামা, সিজি শুনলে মোর রিক্সার বেল নিজে নিজে বাজে! সিজি কম হইলে বেল কাঁদে, বেশি হইলে বেল হাসে!" },
   vanSeat: { src: vanSeatClip, speaker: "ভ্যানওয়ালা মামা", text: "ওডো ওডো! ভ্যানে জায়গা নাই, তয় মন বড় থাকলে জায়গা অইয়া যায়! পা গুটাইয়া বও!" },
   trawlerFish: { src: trawlerFishClip, speaker: "মাঝি ভাই", text: "নদীর মাছ জিগায়, ইঞ্জিনিয়ার ভাই, সার্কিটে কারেন্ট যায়, নদীতে স্রোত যায় — দুইডাই সামলাও!" },
+  trawlerKanda: { src: trawlerKandaClip, speaker: "তুমি", text: "আরে কান্দা ফাইটা গেল, কি মনে কইরা যে বরিশালে পড়তে আইছিলাম!" },
   trafficJam: { src: trafficJamClip, speaker: "ট্রাফিক মামা", text: "জ্যাম লাগছে রে! গাড়ি থামছে, তয় মোগো মুখ থামে নাই! হর্ন বাজাও, গল্প চালাও!" },
   chaStall: { src: chaStallClip, speaker: "চায়ের দোকানদার", text: "চা খাও, মাথা ঠান্ডা করো! সিটি কাইলকা, চা আইজকা — কোনডা আগে, বুইঝ্যা লও!" },
   roadExam: { src: roadExamClip, speaker: "পথচারী ছাত্রী", text: "পরীক্ষার হলে মাথা খালি, canteen-এ মাথা ভর্তি! এই রহস্য ইঞ্জিনিয়াররাও বোঝে নাই!" },
@@ -158,6 +161,10 @@ const SFX_CLIPS = {
   slap: slapSfx,
   slideWhistle: slideWhistleSfx,
   whistleUp: whistleUpSfx,
+  // Trawler engine: "boat engine throaty" by kyles, Freesound 453770, CC0
+  // (commercial use allowed, no attribution required) — downloaded real
+  // recording, trimmed to a 12s loop. https://freesound.org/people/kyles/sounds/453770/
+  trawlerEngine: trawlerEngineSfx,
 } as const;
 type SfxId = keyof typeof SFX_CLIPS;
 
@@ -381,6 +388,7 @@ interface GameState {
   // 1 theke ~2.3), chharlei aste aste kome. Jore tan dile energy-o beshi
   // khay, tai Honey Nut kheye sokti rakhte hobe. Energy 0 hole tan hobe na.
   boostHeld: boolean; boostFactor: number; brakeUntil: number; boostShoutAt: number; boostCount: number;
+  boatBoostUntil: number; boatVoiceDone: boolean;
 }
 
 function freshGame(difficulty: Difficulty = "low"): GameState {
@@ -444,6 +452,7 @@ function freshGame(difficulty: Difficulty = "low"): GameState {
     nearMissCount: 0, warningVoiceIdx: 0,
     breakFx: null, bumpCount: 0,
     boostHeld: false, boostFactor: 1, brakeUntil: 0, boostShoutAt: 0, boostCount: 0,
+    boatBoostUntil: 0, boatVoiceDone: false,
     dialogue: "লঞ্চঘাট যাইবেন? ভ্যানে ৩০ টাহা, রিক্সায় ৬০ টাহা!", speaker: "ভ্যানওয়ালা মামা",
     objective: "নথুল্লাবাদ থেকে লঞ্চঘাটের গাড়ি ঠিক করো",
   };
@@ -716,6 +725,7 @@ export function App() {
   const sfxTimersRef = useRef<Set<number>>(new Set());
   const speakingRef = useRef(false);
   const clipRef = useRef<HTMLAudioElement | null>(null);
+  const trawlerEngineRef = useRef<HTMLAudioElement | null>(null);
   const speakTokenRef = useRef(0);
   const hudKeyRef = useRef("");
 
@@ -872,12 +882,32 @@ export function App() {
     }
   }, []);
 
+  // Trawler engine loop (downloaded CC0 real recording): crossing-er puro
+  // somoy bajbe, voice bolle duck hoye kombe (sfxRefs-e thake bole).
+  const startTrawlerEngine = useCallback(() => {
+    if (mutedRef.current || trawlerEngineRef.current) return;
+    try {
+      const audio = new Audio(SFX_CLIPS.trawlerEngine);
+      audio.loop = true;
+      audio.dataset.baseVolume = "0.5";
+      audio.volume = 0.5 * (speakingRef.current ? 0.16 : 1);
+      trawlerEngineRef.current = audio;
+      sfxRefs.current.add(audio);
+      void audio.play().catch(() => { trawlerEngineRef.current = null; sfxRefs.current.delete(audio); });
+    } catch { /* sound optional */ }
+  }, []);
+  const stopTrawlerEngine = useCallback(() => {
+    const audio = trawlerEngineRef.current;
+    if (audio) { audio.pause(); sfxRefs.current.delete(audio); trawlerEngineRef.current = null; }
+  }, []);
+
   const stopAllSfx = useCallback(() => {
+    stopTrawlerEngine();
     for (const timer of sfxTimersRef.current) window.clearTimeout(timer);
     sfxTimersRef.current.clear();
     for (const audio of sfxRefs.current) audio.pause();
     sfxRefs.current.clear();
-  }, []);
+  }, [stopTrawlerEngine]);
 
   // Horn/bell: namano clown horn, mukhe "pip pip" na.
   const horn = useCallback(() => { playSfx("clownHorn", { volume: 0.8, rate: 1.12 }); }, [playSfx]);
@@ -1262,11 +1292,17 @@ export function App() {
     g.trawlerPaid = true;
     g.onBoat = true;
     g.vehicle = "none";
-    g.objective = "ট্রলারে নদী পার হচ্ছ — লাফ দিয়ে coin ধরো!";
+    g.objective = "⛵ ট্রলার তুমিই চালাও! ◀ ▶ পাশে সরাও, ⬆ জোরে, ⬇ আস্তে — coin ধরো!";
     shout("মাঝি ভাই", `${callName()} রে, ৫ টাহা পাইছি, গেলো রে গেলো! নদীর হাওয়া খাও, চরকাউয়া সামনেই।`);
     playSfx("whistleUp", { volume: 0.65 }); positiveSfx();
+    startTrawlerEngine();
+    // Majh nodite pouchaile chhele nijei bolbe (bn-BD Pradeep voice)
+    window.setTimeout(() => {
+      const gg = gameRef.current;
+      if (gg.onBoat && !gg.boatVoiceDone) { gg.boatVoiceDone = true; sayClip("trawlerKanda", true); }
+    }, 5200);
     setModal(null);
-  }, [playSfx, positiveSfx, shout, callName, setModal, logEvent]);
+  }, [playSfx, positiveSfx, shout, callName, setModal, logEvent, startTrawlerEngine, sayClip]);
 
   const fare2Amount = playerType !== "guest" ? (mode === "day" ? 20 : 30) : 30; // CR-ও student ভাড়া, বিনা পয়সায় খাটে বলে ছাড় নাই 😂
 
@@ -1493,13 +1529,19 @@ export function App() {
   // lane bodliye sore jao — lafalafi kom, lane-i asol bacha.
   const changeLane = useCallback((delta: -1 | 1) => {
     const g = gameRef.current;
-    if (modalRef.current || pausedRef.current || g.finished || g.gameOver || g.onBoat) return;
+    if (modalRef.current || pausedRef.current || g.finished || g.gameOver) return;
     const next = Math.max(0, Math.min(2, g.lane + delta));
     if (next === g.lane) {
       playSfx("buzzer", { volume: 0.32, rate: 1.7 });
       return;
     }
     g.lane = next;
+    // Trawler-e lane bodlano mane trawler pashe sorano: panir splash particle
+    if (g.onBoat) {
+      for (let i = 0; i < 14; i++) {
+        g.particles.push({ x: g.x - 70 + Math.random() * 140, y: GROUND + 16 + (g.lanePos - 1) * 22, vx: -delta * (80 + Math.random() * 120), vy: -Math.random() * 90, life: 0.6, color: "#bfeaf7", size: 3 + Math.random() * 4.5 });
+      }
+    }
     playSfx("whistleUp", { volume: 0.34, rate: delta < 0 ? 0.9 : 1.35 });
     for (let i = 0; i < 7; i++) {
       g.particles.push({ x: g.x - 40 + Math.random() * 80, y: g.y + 12, vx: -delta * (60 + Math.random() * 90), vy: -Math.random() * 50, life: 0.5, color: "#d9c7a7", size: 3.5 + Math.random() * 4 });
@@ -1513,7 +1555,13 @@ export function App() {
 
   const jump = useCallback(() => {
     const g = gameRef.current;
-    const floor = g.onBoat ? GROUND - 26 : laneGroundY(g.lanePos);
+    if (g.onBoat && !modalRef.current && !pausedRef.current) {
+      // Trawler-e up mane engine jore: kichukkhon speed bere jabe
+      g.boatBoostUntil = performance.now() + 1400;
+      if (trawlerEngineRef.current) trawlerEngineRef.current.playbackRate = 1.25;
+      window.setTimeout(() => { if (trawlerEngineRef.current) trawlerEngineRef.current.playbackRate = 1; }, 1400);
+    }
+    const floor = g.onBoat ? GROUND - 26 + (g.lanePos - 1) * 22 : laneGroundY(g.lanePos);
     if (g.y >= floor - 1 && !modalRef.current && !pausedRef.current) {
       g.vy = -555; // chhoto laaf: chhagol/gorto par hotei jothesto, lafalafi kom
       playSfx("boing", { volume: 0.55, rate: 1.25 });
@@ -1528,9 +1576,15 @@ export function App() {
   const pressDown = useCallback(() => {
     const g = gameRef.current;
     if (modalRef.current || pausedRef.current) return;
-    const floor = g.onBoat ? GROUND - 26 : laneGroundY(g.lanePos);
+    const floor = g.onBoat ? GROUND - 26 + (g.lanePos - 1) * 22 : laneGroundY(g.lanePos);
+    if (g.onBoat) {
+      // Trawler-e down mane engine aste: speed kome jabe kichukkhon
+      g.brakeUntil = performance.now() + 1100;
+      if (trawlerEngineRef.current) trawlerEngineRef.current.playbackRate = 0.78;
+      window.setTimeout(() => { if (trawlerEngineRef.current) trawlerEngineRef.current.playbackRate = 1; }, 1100);
+    }
     if (g.y < floor - 1) { g.vy = Math.max(g.vy, 620); }
-    else { g.boostHeld = false; g.brakeUntil = performance.now() + 650; }
+    else { g.boostHeld = false; if (!g.onBoat) g.brakeUntil = performance.now() + 650; }
     playSfx("bonk", { volume: 0.35, rate: 1.3 });
   }, [playSfx]);
 
@@ -1703,14 +1757,16 @@ export function App() {
           // lane smooth kore bodlay, jate hothat laf diye na sore
           g.lanePos += (g.lane - g.lanePos) * Math.min(1, dt * 9);
           if (Math.abs(g.lane - g.lanePos) < 0.01) g.lanePos = g.lane;
-          const floor = g.onBoat ? GROUND - 26 : laneGroundY(g.lanePos);
+          const floor = g.onBoat ? GROUND - 26 + (g.lanePos - 1) * 22 : laneGroundY(g.lanePos);
           let vx = 0;
           if (g.onBoat) {
             g.energy = Math.max(0, g.energy - 0.22 * dt); // trawler-e boshe rest, energy kom kome
-            vx = 360 * DIFFICULTY_CFG[g.difficulty].timeMult;
+            const boatSpeed = now < g.brakeUntil ? 0.5 : now < g.boatBoostUntil ? 1.65 : 1;
+            vx = 360 * DIFFICULTY_CFG[g.difficulty].timeMult * boatSpeed;
             g.facing = 1;
             if (g.x >= CHARKAUA_X - 100) {
               g.onBoat = false;
+              stopTrawlerEngine();
               g.objective = "চরকাউয়া পৌঁছেছ — College-এর ভ্যান বা রিক্সা, যেটায় খুশি ওঠো";
               shout("মাঝি ভাই", `${callName()} রে, চরকাউয়ায় চলে আসছি! সাবধানে নামো, ভ্যান-রিক্সার পোলাপান ডাকতেছে!`);
             }
@@ -2310,6 +2366,8 @@ export function App() {
         speakTokenRef.current++;
         duckSfx(false);
         setCommentVoicePlaying(false);
+      } else if (gameRef.current.onBoat) {
+        window.setTimeout(() => startTrawlerEngine(), 60);
       }
       return !m;
     });
@@ -2899,7 +2957,7 @@ export function App() {
                 ✨ PREMIUM 3D EDITION · 😂 totally funny game!
               </p>
               <h1 className="font-display title-shine mt-2 text-[1.7rem] leading-tight font-extrabold sm:text-5xl">
-                মামা, সিজি কত?<span className="mt-1 block text-lg font-bold text-white/90 sm:text-2xl">Route to Barishal Engineering College</span>
+                BEC Survival Mission<span className="mt-1 block text-lg font-bold text-white/90 sm:text-2xl">মামা, সিজি কত? · Route to Barishal Engineering College</span>
               </h1>
               <p className="mt-2 text-3xl" aria-hidden>
                 <span className="floaty inline-block">🛺</span>{" "}
@@ -3196,7 +3254,7 @@ export function App() {
           </ol>
           <ul className="mt-4 grid gap-2 font-medium sm:grid-cols-2">
             <li className="rounded-2xl bg-[var(--bg)] p-3">🛺 নথুল্লাবাদ → লঞ্চঘাট: ভ্যান ৩০, রিক্সা ৬০ — দরকষাকষিতে উরুম ধুরুম, শেষে ৫০! মাঝে BM College, জেলখানা মোড়, নতুন বাজার, সদর রোড, কাকলীর মোড় — প্রতিটা stoppage-এ ঘোষণা! 📍</li>
-            <li className="rounded-2xl bg-[var(--bg)] p-3">⛵ লঞ্চঘাট → চরকাউয়া: মাত্র ৫ টাকার ট্রলারে লম্বা নদী পার, মাঝি CG নিয়ে মজা করবে! 😂</li>
+            <li className="rounded-2xl bg-[var(--bg)] p-3">⛵ লঞ্চঘাট → চরকাউয়া: মাত্র ৫ টাকার ট্রলার, আর ট্রলারটা তুমিই চালাবে — ◀ ▶ পাশে সরাও, ⬆ জোরে, ⬇ আস্তে! পাশে আরও ট্রলার ঘুরবে 😂</li>
             <li className="rounded-2xl bg-[var(--bg)] p-3">🎓 চরকাউয়া → College: ভ্যানে student ভাড়া দিনে ২০, রাতে ৩০ (গ্যাঞ্জামে ৫ কম), রিক্সায় ৫০! জিরো পয়েন্ট, দিনারের পোল, দুর্গাপুর হাট হয়ে যাবে।</li>
             <li className="rounded-2xl bg-[var(--bg)] p-3">🏫 Video-র mapping-এ 3D campus — brick gate, guardhouse, fence, paved pathway, lawn, Dept. of EEE & Engineering, Multipurpose Building, Naval Architecture & Marine, Girls Hall, Boys Hall, Library, canteen, পুকুর, মাঠ আর সব জায়গায় student! CT, quiz, আন্দোলন, চায়ের আড্ডা।</li>
             <li className="rounded-2xl bg-[var(--bg)] p-3">🚶 Campus থেকে বের হয়ে হেঁটে (ফ্রি), ভ্যানে (সাহেবেরহাট ১০ টাকা, লাহারহাট ২৫ টাকা) বা রিক্সায় (৬০ টাকা) — রায়পুরা, চরপত্তনিয়া, মোল্লারহাওলা, সাহেবেরহাট, টুঙ্গিবাড়িয়া হয়ে ফেরিঘাট!</li>
@@ -4256,32 +4314,133 @@ function drawSide(
     ctx.fillText("🚲 campus-এর ভিতরে হুদা cycle আর পোলাপান", CE_X, GROUND + 72);
   }
 
-  // river
+  // river — premium sundor nodi: godhuli alo, dheu, surjer reflection,
+  // dui pare gachh, ar pashe aro trawler ghure beray (decorative, kaj nai)
   if (camX + VW > LAUNCHGHAT_X - 400 && camX < CHARKAUA_X + 400) {
-    const water = ctx.createLinearGradient(0, GROUND - 6, 0, H);
-    water.addColorStop(0, night ? "#1d4e6b" : "#2aa7c9");
-    water.addColorStop(1, night ? "#12334a" : "#0e7c86");
+    const rx0 = LAUNCHGHAT_X + 120;
+    const rx1 = CHARKAUA_X - 120;
+    // akash-er godhuli rong panite mishe geche
+    const water = ctx.createLinearGradient(0, GROUND - 46, 0, H);
+    if (night) { water.addColorStop(0, "#2b4a73"); water.addColorStop(0.35, "#1d4e6b"); water.addColorStop(1, "#0f2c42"); }
+    else { water.addColorStop(0, "#f7c98b"); water.addColorStop(0.22, "#7fd0e8"); water.addColorStop(0.55, "#2aa7c9"); water.addColorStop(1, "#0b6e7d"); }
     ctx.fillStyle = water;
-    ctx.fillRect(LAUNCHGHAT_X + 120, GROUND - 4, CHARKAUA_X - LAUNCHGHAT_X - 240, H - GROUND + 4);
-    ctx.strokeStyle = "rgba(255,255,255,0.65)";
-    ctx.lineWidth = 2.5;
-    for (let i = 0; i < 64; i++) {
-      const wx = LAUNCHGHAT_X + 280 + i * 140 + Math.sin(now / 420 + i) * 9;
-      const wy = GROUND + 18 + (i % 3) * 18;
-      ctx.beginPath(); ctx.arc(wx, wy, 17, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    ctx.fillRect(rx0, GROUND - 4, rx1 - rx0, H - GROUND + 4);
+    // surjo/chander lomba reflection-er poth (shimmering path)
+    const reflX = rx0 + (rx1 - rx0) * 0.72;
+    for (let i = 0; i < 26; i++) {
+      const ry = GROUND + 4 + i * 3.4;
+      const rw = 26 + i * 5 + Math.sin(now / 260 + i * 1.7) * 12;
+      ctx.fillStyle = night ? "rgba(255,248,214,0.20)" : "rgba(255,205,110,0.34)";
+      ctx.beginPath(); ctx.ellipse(reflX + Math.sin(now / 340 + i) * 9, ry, rw, 2.1, 0, 0, Math.PI * 2); ctx.fill();
     }
-    // ghats
+    // dheu: tin stor, aste aste sore
+    for (let layer = 0; layer < 3; layer++) {
+      ctx.strokeStyle = `rgba(255,255,255,${0.75 - layer * 0.18})`;
+      ctx.lineWidth = 2.6 - layer * 0.5;
+      for (let i = 0; i < 46; i++) {
+        const wx = rx0 + 90 + i * 196 + Math.sin(now / (420 + layer * 160) + i * 1.3 + layer * 2) * 13;
+        const wy = GROUND + 14 + layer * 22 + (i % 3) * 7;
+        ctx.beginPath(); ctx.arc(wx, wy, 15 + layer * 5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      }
+    }
+    // panite jholkano alo-bindu (sparkle)
+    ctx.fillStyle = night ? "rgba(255,248,214,0.75)" : "rgba(255,240,190,0.85)";
+    for (let i = 0; i < 60; i++) {
+      const sx = rx0 + 60 + hash01(i * 17) * (rx1 - rx0 - 120);
+      const sy = GROUND + 6 + hash01(i * 29) * 66;
+      const tw = 0.5 + 0.5 * Math.sin(now / 300 + i * 2.4);
+      ctx.globalAlpha = 0.25 + tw * 0.65;
+      ctx.fillRect(sx, sy, 3.2, 1.8);
+    }
+    ctx.globalAlpha = 1;
+    // dui pare gachh ar jhop (bank)
+    for (const bankX of [rx0 - 46, rx1 + 46]) {
+      for (let i = 0; i < 4; i++) {
+        const tx = bankX + (i - 1.5) * 34;
+        const th = 64 + hash01(i * 7 + bankX) * 44;
+        ctx.fillStyle = "#5d4037";
+        ctx.fillRect(tx - 4, GROUND - th * 0.45, 8, th * 0.45);
+        ctx.fillStyle = night ? "#17452f" : ["#2e8b57", "#3d9970", "#57a773"][i % 3] ?? "#2e8b57";
+        const sway = Math.sin(now / 700 + i + bankX) * 3;
+        ctx.beginPath();
+        ctx.arc(tx + sway, GROUND - th * 0.72, th * 0.34, 0, Math.PI * 2);
+        ctx.arc(tx - th * 0.24 + sway, GROUND - th * 0.52, th * 0.24, 0, Math.PI * 2);
+        ctx.arc(tx + th * 0.24 + sway, GROUND - th * 0.52, th * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // ghats: kather pola, khuti ar hariken bati
     ctx.fillStyle = "#8d5524";
     ctx.fillRect(LAUNCHGHAT_X - 80, GROUND - 12, 220, 16);
     ctx.fillRect(CHARKAUA_X - 160, GROUND - 12, 220, 16);
-    // trawler
+    ctx.fillStyle = "#6d4c2f";
+    for (const gx of [LAUNCHGHAT_X - 60, LAUNCHGHAT_X + 40, LAUNCHGHAT_X + 120, CHARKAUA_X - 140, CHARKAUA_X - 40, CHARKAUA_X + 40]) {
+      ctx.fillRect(gx, GROUND - 4, 9, 34);
+    }
+    for (const lx of [LAUNCHGHAT_X + 96, CHARKAUA_X - 96]) {
+      ctx.strokeStyle = "#4e342e"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(lx, GROUND - 12); ctx.lineTo(lx, GROUND - 72); ctx.stroke();
+      glowDot(ctx, lx, GROUND - 80, 34, "rgba(255,205,90,0.9)", night ? 0.85 : 0.4);
+      ctx.fillStyle = "#ffd93b";
+      ctx.beginPath(); ctx.arc(lx, GROUND - 80, 7, 0, Math.PI * 2); ctx.fill();
+    }
+    // pasher decorative trawler: nodite ghure beray, kono kaj nai, huda sundor
+    const decoBoats = [
+      { off: 0.16, y: -34, dir: 1, speed: 0.011, scale: 0.52, hull: "#7a4a20", roof: "#1565c0" },
+      { off: 0.44, y: -22, dir: -1, speed: 0.008, scale: 0.66, hull: "#6d4c2f", roof: "#2e7d32" },
+      { off: 0.68, y: -40, dir: 1, speed: 0.014, scale: 0.44, hull: "#8d5524", roof: "#e4572e" },
+      { off: 0.86, y: -26, dir: -1, speed: 0.009, scale: 0.58, hull: "#5d4037", roof: "#7b2d8b" },
+    ];
+    for (const db of decoBoats) {
+      const span = rx1 - rx0 - 500;
+      const prog = ((db.off + (now * db.speed * db.dir) / 100000) % 1 + 1) % 1;
+      const bx = rx0 + 250 + prog * span;
+      const by = GROUND + db.y + Math.sin(now / 460 + db.off * 20) * 2.4;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.scale(db.dir * db.scale, db.scale);
+      ctx.globalAlpha = 0.92;
+      // panite ulta reflection
+      ctx.fillStyle = "rgba(20,70,95,0.30)";
+      ctx.beginPath(); ctx.ellipse(0, 34, 84, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = db.hull;
+      ctx.beginPath();
+      ctx.moveTo(-86, 0); ctx.lineTo(92, 0); ctx.lineTo(64, 30); ctx.lineTo(-58, 30); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = db.roof; rr(ctx, -56, -44, 104, 12, 6); ctx.fill();
+      ctx.strokeStyle = "#6d4c2f"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(-48, -32); ctx.lineTo(-48, 0); ctx.moveTo(40, -32); ctx.lineTo(40, 0); ctx.stroke();
+      // majhi boshe ache, hariken jolche
+      drawPerson(ctx, -66, 2, { shirt: "#37474f", skin: "#8d5524", pants: "#263238", phase: now / 300 + db.off * 9, facing: 1, kind: "npc", moving: false, scale: 0.8, wave: false });
+      glowDot(ctx, 62, -18, 22, "rgba(255,205,90,0.9)", night ? 0.9 : 0.45);
+      ctx.fillStyle = "#ffd93b";
+      ctx.beginPath(); ctx.arc(62, -18, 5, 0, Math.PI * 2); ctx.fill();
+      // pichone fena-dheu (wake)
+      ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 2.4;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath(); ctx.arc(-78 - i * 24, 24 + Math.sin(now / 220 + i) * 2, 11 + i * 5, Math.PI * 1.05, Math.PI * 1.7); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // tomar trawler: lane bodlale pashe sore (upor-nich), dheuye dole
     const boatX = g.onBoat || g.trawlerPaid ? Math.min(g.x, CHARKAUA_X - 120) : LAUNCHGHAT_X + 280;
     if (!g.trawlerPaid || g.onBoat) {
+      const laneOff = g.onBoat ? (g.lanePos - 1) * 22 : 0;
+      const tilt = g.onBoat ? (g.lane - g.lanePos) * 0.09 + Math.sin(now / 520) * 0.02 : Math.sin(now / 520) * 0.015;
       ctx.save();
-      ctx.translate(boatX, GROUND - 8 + Math.sin(now / 380) * 3);
+      ctx.translate(boatX, GROUND - 8 + laneOff + Math.sin(now / 380) * 3);
+      ctx.rotate(tilt);
+      ctx.scale(1.12, 1.12);
+      // panite reflection + chhaya
+      ctx.fillStyle = "rgba(15,60,85,0.35)";
+      ctx.beginPath(); ctx.ellipse(0, 38, 96, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,205,110,0.25)";
+      ctx.beginPath(); ctx.ellipse(18, 40, 58, 5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#8d5524";
       ctx.beginPath();
       ctx.moveTo(-86, 0); ctx.lineTo(92, 0); ctx.lineTo(64, 30); ctx.lineTo(-58, 30); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#a66a2e";
+      ctx.beginPath();
+      ctx.moveTo(-86, 0); ctx.lineTo(92, 0); ctx.lineTo(84, 9); ctx.lineTo(-76, 9); ctx.closePath(); ctx.fill();
       ctx.fillStyle = "#e4572e"; rr(ctx, -56, -44, 104, 12, 6); ctx.fill();
       ctx.strokeStyle = "#6d4c2f"; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(-48, -32); ctx.lineTo(-48, 0); ctx.moveTo(40, -32); ctx.lineTo(40, 0); ctx.stroke();
@@ -4290,12 +4449,21 @@ function drawSide(
         const chB = CHARACTERS.find((c) => c.id === cfg.charId) ?? CHARACTERS[0];
         drawSeated(ctx, 6, -16, { shirt: cfg.shirt ?? chB?.shirt ?? "#0e7c86", skin: chB?.skin ?? "#c68642", pants: "#263238", kind: cfg.charId, now, moving: true, ducking: false, scale: 0.8 });
       }
-      // splashing wake
-      ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 2.5;
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath(); ctx.arc(-70 - i * 22, 24 + Math.sin(now / 200 + i) * 2, 12 + i * 5, Math.PI * 1.05, Math.PI * 1.7); ctx.stroke();
+      glowDot(ctx, 74, -20, 26, "rgba(255,205,90,0.95)", night ? 0.95 : 0.5);
+      ctx.fillStyle = "#ffd93b";
+      ctx.beginPath(); ctx.arc(74, -20, 6, 0, Math.PI * 2); ctx.fill();
+      // splashing wake — jore tanle fena beshi
+      const wakeBoost = now < g.boatBoostUntil ? 1.7 : now < g.brakeUntil && g.onBoat ? 0.5 : 1;
+      ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 2.6;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); ctx.arc(-74 - i * 24 * wakeBoost, 24 + Math.sin(now / 200 + i) * 2, (11 + i * 5) * wakeBoost, Math.PI * 1.05, Math.PI * 1.7); ctx.stroke();
       }
       ctx.restore();
+      if (g.onBoat) {
+        ctx.font = '800 15px "Hind Siliguri", sans-serif'; ctx.textAlign = "center";
+        ctx.fillStyle = night ? "#ffe9a8" : "#083f4d";
+        ctx.fillText("⛵ ◀ ▶ ট্রলার পাশে সরাও · ⬆ জোরে · ⬇ আস্তে", boatX, GROUND - 96 + laneOff);
+      }
     }
   }
 
@@ -4818,14 +4986,55 @@ function drawPerspective(ctx: CanvasRenderingContext2D, g: GameState, cfg: DrawC
   }
 
   // matir pas: ghas / nodi / campus
-  ctx.fillStyle = onRiver ? (night ? "#16405c" : "#2aa7c9") : night ? "#24402f" : "#6fbf4e";
+  if (onRiver) {
+    const riverGrad = ctx.createLinearGradient(0, HORIZON, 0, H);
+    if (night) { riverGrad.addColorStop(0, "#2b4a73"); riverGrad.addColorStop(0.4, "#1d4e6b"); riverGrad.addColorStop(1, "#0f2c42"); }
+    else { riverGrad.addColorStop(0, "#f7c98b"); riverGrad.addColorStop(0.18, "#7fd0e8"); riverGrad.addColorStop(0.55, "#2aa7c9"); riverGrad.addColorStop(1, "#0b6e7d"); }
+    ctx.fillStyle = riverGrad;
+  } else {
+    ctx.fillStyle = night ? "#24402f" : "#6fbf4e";
+  }
   ctx.fillRect(0, HORIZON, W, H - HORIZON);
   if (onRiver) {
-    ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 2;
+    // godhuli surjer reflection-er poth majhkhane jholkay
     for (let i = 0; i < 22; i++) {
+      const ry = HORIZON + 8 + i * 13;
+      const rw = 18 + i * 7 + Math.sin(now / 280 + i * 1.6) * 14;
+      ctx.fillStyle = night ? "rgba(255,248,214,0.16)" : "rgba(255,205,110,0.30)";
+      ctx.beginPath(); ctx.ellipse(W / 2 + 130 + Math.sin(now / 360 + i) * 12, ry, rw, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = 2;
+    for (let i = 0; i < 34; i++) {
       const wx = hash01(i * 19) * W;
-      const wy = HORIZON + 26 + hash01(i * 23 + Math.floor(now / 900)) * 250;
-      ctx.beginPath(); ctx.arc(wx, wy, 13 + hash01(i) * 16, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      const wy = HORIZON + 22 + hash01(i * 23 + Math.floor(now / 900)) * 260;
+      ctx.beginPath(); ctx.arc(wx, wy, 12 + hash01(i) * 18, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    }
+    // pasher decorative trawler dure ghure beray (kaj nai, huda sundor)
+    for (let i = 0; i < 4; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      const prog = ((hash01(i * 31) + (now * (0.006 + i * 0.002) * dir) / 100000) % 1 + 1) % 1;
+      const bx = 60 + prog * (W - 120);
+      const by = HORIZON + 34 + i * 44 + Math.sin(now / 480 + i * 2) * 2.5;
+      const sc = 0.34 + i * 0.13;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.scale(dir * sc, sc);
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = "rgba(20,70,95,0.30)";
+      ctx.beginPath(); ctx.ellipse(0, 36, 86, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = ["#7a4a20", "#6d4c2f", "#8d5524", "#5d4037"][i] ?? "#7a4a20";
+      ctx.beginPath();
+      ctx.moveTo(-86, 0); ctx.lineTo(92, 0); ctx.lineTo(64, 30); ctx.lineTo(-58, 30); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = ["#1565c0", "#2e7d32", "#e4572e", "#7b2d8b"][i] ?? "#e4572e";
+      rr(ctx, -56, -44, 104, 12, 6); ctx.fill();
+      ctx.strokeStyle = "#6d4c2f"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(-48, -32); ctx.lineTo(-48, 0); ctx.moveTo(40, -32); ctx.lineTo(40, 0); ctx.stroke();
+      glowDot(ctx, 62, -18, 22, "rgba(255,205,90,0.9)", night ? 0.9 : 0.45);
+      ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 2.4;
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath(); ctx.arc(-78 - k * 24, 24, 11 + k * 5, Math.PI * 1.05, Math.PI * 1.7); ctx.stroke();
+      }
+      ctx.restore();
     }
   }
   if (inCampus) {
