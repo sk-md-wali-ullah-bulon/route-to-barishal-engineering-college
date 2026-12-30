@@ -282,11 +282,14 @@ export async function playSheet(limit) {
 // count survives serverless memory recycling when DATABASE_URL is absent.
 const ABACUS_NS = "bec-survival-mission-owner-7f3k9";
 async function abacus(action, key) {
-  try {
-    const r = await fetch(`https://abacus.jasoncameron.dev/${action}/${ABACUS_NS}/${key}`, { signal: AbortSignal.timeout(4000) });
-    const d = await r.json().catch(() => null);
-    return Number.isInteger(d?.value) ? d.value : null;
-  } catch { return null; }
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(`https://abacus.jasoncameron.dev/${action}/${ABACUS_NS}/${key}`, { signal: AbortSignal.timeout(6000) });
+      const d = await r.json().catch(() => null);
+      if (Number.isInteger(d?.value)) return d.value;
+    } catch { /* retry once */ }
+  }
+  return null;
 }
 export async function recordVisit(a) {
   let isNewSession = false, isNewVisitor = false, totals;
