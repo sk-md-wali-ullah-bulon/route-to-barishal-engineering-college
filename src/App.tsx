@@ -136,7 +136,7 @@ const VOICE_CLIPS = {
   campusGateJunior: { src: campusGateJuniorClip, speaker: "গেটের মামা", text: "গেট দিয়া ঢুকলেই জুনিয়ররা ধরবো — খাওয়ান, খাওয়ান! পকেট সামলাইয়া ঢোকো!" },
   finishTreat: { src: finishTreatClip, speaker: "জুনিয়ররা", text: "ফেরিঘাট পৌঁছাইছো, হিরো হইছো! এহন treat-এর পালা, জুনিয়ররা লাইন দিছে!" },
   gameOverFunny: { src: gameOverFunnyClip, speaker: "সবাই", text: "life শেষ, তয় হাসি শেষ না! আবার শুরু করো, এইবার কাক-ছাগলরে সাইড দিয়া যাও!" },
-  commentInvite: { src: commentInviteClip, speaker: "Comment box", text: "আরও কীভাবে improve করা যেতে পারে game-টা, comment-এ লেখো — up to 2000 words! Campus-এর কোনো জায়গা game-এ আরও সুন্দরভাবে ফুটিয়ে তুলতে চাইলে সেটাও comment-এ লিখে জানাও। Comment শুধু game-এর owner-এর কাছেই যাবে, public হবে না।" },
+  commentInvite: { src: commentInviteClip, speaker: "Comment box", text: "গেমটা আরও কীভাবে ভালো করা যায়, কমেন্টে লেখো, দুই হাজার শব্দ পর্যন্ত! ক্যাম্পাসের ছবি বা ভিডিও থাকলে এই কমেন্ট বক্সের ভিতরেই আপলোড করে দাও, সরাসরি ওনারের ড্রাইভে যাবে। কমেন্ট শুধু ওনারের কাছেই যাবে, পাবলিক হবে না।" },
 } as const;
 type ClipId = keyof typeof VOICE_CLIPS;
 
@@ -661,6 +661,10 @@ export function App() {
   const [commentError, setCommentError] = useState("");
   const [commentSent, setCommentSent] = useState(false);
   const [commentVoicePlaying, setCommentVoicePlaying] = useState(false);
+  const [commentName, setCommentName] = useState("");
+  const [uploadNames, setUploadNames] = useState<string[]>([]);
+  const [uploadError, setUploadError] = useState("");
+  const [showDriveForm, setShowDriveForm] = useState(false);
   // Wallet + shop + daily challenge + save progress (ei device-ei thake)
   const [wallet, setWallet] = useState<Wallet>(() => loadWallet());
   const walletRef = useRef(wallet);
@@ -810,7 +814,7 @@ export function App() {
     mutationFn: () =>
       api.submitComment({
         name: name.trim() || "খেলোয়াড়",
-        message: commentText.trim(),
+        message: (commentName.trim() ? `[${commentName.trim()}] ` : "") + commentText.trim(),
         score: gameRef.current.finalScore || null,
       }),
     onSuccess: () => {
@@ -1014,8 +1018,9 @@ export function App() {
 
   // Game শেষে comment box-এর লেখাটা voice-এ শোনায়: finish voice শেষ হলেই
   // নিজে নিজে বাজে, আর comment box-এর button দিয়ে আবার শোনা/বন্ধ করা যায়।
-  const playCommentVoice = useCallback(() => {
+  const playCommentVoice = useCallback((fromButton = false) => {
     if (mutedRef.current) {
+      if (!fromButton) return; // mute থাকলে নিজে নিজে বাজবে না
       // Button চেপে শুনতে চাইলে mute তুলে দিয়েই বাজাও
       mutedRef.current = false;
       setMuted(false);
@@ -2711,7 +2716,7 @@ export function App() {
                       <button
                         type="button"
                         aria-label={commentVoicePlaying ? "Comment box-এর voice বন্ধ করো" : "Comment box-এর লেখাটা voice-এ শোনো"}
-                        onClick={() => (commentVoicePlaying ? stopCommentVoice() : playCommentVoice())}
+                        onClick={() => (commentVoicePlaying ? stopCommentVoice() : playCommentVoice(true))}
                         className="mt-2 w-full rounded-2xl bg-[#0e7c86] px-4 py-2.5 font-bold text-white"
                       >
                         {commentVoicePlaying ? "⏹ Voice বন্ধ করো" : "🔊 এই লেখাটা voice-এ শোনো"}
@@ -2724,6 +2729,10 @@ export function App() {
                         <p className="mt-3 rounded-2xl bg-[#e3f6e8] p-3 text-center font-bold text-[#14632e]">✅ Comment owner-এর কাছে পৌঁছেছে! ধন্যবাদ {callName()}!</p>
                       ) : (
                         <>
+                          <label className="mt-3 block font-semibold" htmlFor="comment-name">
+                            তোমার নাম
+                            <input id="comment-name" value={commentName} onChange={(e) => setCommentName(e.target.value)} placeholder="নাম লেখো…" className="mt-1 w-full rounded-xl border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-normal" />
+                          </label>
                           <label className="mt-3 block font-semibold" htmlFor="comment-message">
                             তোমার comment (up to 2000 words)
                             <textarea
@@ -2763,10 +2772,26 @@ export function App() {
                         </>
                       )}
                       <div className="mt-4 rounded-2xl bg-[var(--surface)] p-3 ring-1 ring-[var(--border)]">
-                        <h4 className="font-display text-base font-bold">📸 Campus-এর ছবি/ভিডিও পাঠাতে চাও?</h4>
-                        <p className="mt-1 text-sm font-medium">
-                          📤 Google Drive form-এ campus-এর ছবি/ভিডিও upload করো, অথবা 💬 Messenger button-এ tap করে সরাসরি owner-কে পাঠাও! Campus-এর ওই জায়গাটা game-এ আরও সুন্দর করে বানানো হবে। 🏫
-                        </p>
+                        <h4 className="font-display text-base font-bold">📸 Campus-এর ছবি/ভিডিও upload করো (এই comment box-এর ভিতরেই)</h4>
+                        <p className="mt-1 text-sm font-medium">ছবি/ভিডিও select করো (সর্বোচ্চ 25MB), তারপর নিচের Drive form-টা এই box-এর ভিতরেই খুলবে — ওখানে একই file select করে submit করলেই সরাসরি owner-এর Google Drive-এ যাবে। Google-এর security-র জন্য file-টা form-এ আরেকবার select করতে হয়।</p>
+                        <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-[#0f9d58] bg-[#e6f4ea] px-4 py-3 text-center font-bold text-[#14632e]">
+                          📤 ছবি/ভিডিও select করো (image/video, max 25MB)
+                          <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => {
+                            const files = Array.from(e.target.files ?? []);
+                            const bad = files.find((f) => f.size > 25 * 1024 * 1024 || !(f.type.startsWith("image/") || f.type.startsWith("video/")));
+                            if (bad) { setUploadError(`"${bad.name}" চলবে না — শুধু image/video, সর্বোচ্চ 25MB।`); setUploadNames([]); return; }
+                            setUploadError(""); setUploadNames(files.map((f) => `${f.name} (${(f.size / 1024 / 1024).toFixed(1)} MB)`));
+                            if (files.length) setShowDriveForm(true);
+                          }} />
+                        </label>
+                        {uploadNames.length > 0 && <ul className="mt-2 grid gap-1 text-sm font-semibold">{uploadNames.map((n) => <li key={n}>✅ {n}</li>)}</ul>}
+                        {uploadError && <p role="alert" className="mt-2 font-medium text-[#b3261e]">{uploadError}</p>}
+                        <button type="button" onClick={() => setShowDriveForm((v) => !v)} className="mt-3 w-full rounded-2xl bg-[linear-gradient(120deg,#0f9d58,#34a853_50%,#fbbc04_130%)] px-4 py-3 font-bold text-white">
+                          {showDriveForm ? "📤 Drive upload form বন্ধ করো" : "📤 এই box-এর ভিতরে Drive upload form খোলো"}
+                        </button>
+                        {showDriveForm && (
+                          <iframe title="Campus ছবি/ভিডিও upload — Google Drive form" src={OWNER_DRIVE_FORM_URL} className="mt-3 h-[560px] w-full rounded-2xl border-2 border-[var(--border)] bg-white" loading="lazy" />
+                        )}
                         <OwnerContactButtons />
                       </div>
                     </div>
@@ -3233,6 +3258,57 @@ export function App() {
               ))}
             </ol>
           )}
+        </section>
+
+        <section aria-label="Comment and campus upload" className="glass-card mt-6 rounded-[2rem] p-5">
+          <h2 className="font-display text-2xl font-bold">💬 Comment box — ছবি/ভিডিও upload সহ</h2>
+          <button type="button" aria-label={commentVoicePlaying ? "Comment box-এর voice বন্ধ করো" : "Comment box-এর লেখাটা voice-এ শোনো"} onClick={() => (commentVoicePlaying ? stopCommentVoice() : playCommentVoice(true))} className="mt-3 w-full rounded-2xl bg-[#0e7c86] px-4 py-2.5 font-bold text-white">
+            {commentVoicePlaying ? "⏹ Voice বন্ধ করো" : "🔊 এই লেখাটা voice-এ শোনো"}
+          </button>
+          <p className="mt-2 font-medium">গেমটা আরও কীভাবে ভালো করা যায়, কমেন্টে লেখো — up to 2000 words! Campus-এর ছবি/ভিডিও থাকলে এই box-এর ভিতরেই upload করে দাও, সরাসরি owner-এর Drive-এ যাবে। Comment শুধু owner-এর কাছেই যাবে, public হবে না।</p>
+          {commentSent ? (
+            <p className="mt-3 rounded-2xl bg-[#e3f6e8] p-3 text-center font-bold text-[#14632e]">✅ Comment owner-এর কাছে পৌঁছেছে! ধন্যবাদ!</p>
+          ) : (
+            <>
+              <label className="mt-3 block font-semibold" htmlFor="home-comment-name">তোমার নাম
+                <input id="home-comment-name" value={commentName} onChange={(e) => setCommentName(e.target.value)} placeholder="নাম লেখো…" className="mt-1 w-full rounded-xl border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-normal" />
+              </label>
+              <label className="mt-3 block font-semibold" htmlFor="home-comment-message">তোমার comment (up to 2000 words)
+                <textarea id="home-comment-message" value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Game-টা আরও কীভাবে improve করা যায় লেখো…" rows={5} className="mt-1 w-full rounded-xl border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-normal" />
+              </label>
+              <p className="mt-1 text-right text-sm font-medium text-[var(--dim)]">{commentText.trim() ? commentText.trim().split(/\s+/).filter(Boolean).length : 0} / 2000 words</p>
+              {commentError && <p role="alert" className="mt-1 font-medium text-[#b3261e]">{commentError}</p>}
+              <button type="button" disabled={sendComment.isPending} onClick={() => {
+                if (!commentText.trim()) { setCommentError("আগে comment লেখো, তারপর পাঠাও।"); return; }
+                const words = commentText.trim().split(/\s+/).filter(Boolean).length;
+                if (words > 2000) { setCommentError("Comment 2000 words-এর বেশি হয়ে গেছে! একটু ছোট করে লেখো।"); return; }
+                setCommentError(""); sendComment.mutate();
+              }} className="mt-3 w-full rounded-2xl bg-[#7b2d8b] px-4 py-3 font-bold text-white disabled:opacity-60">
+                {sendComment.isPending ? "পাঠানো হচ্ছে…" : "🔒 Owner-এর কাছে comment পাঠাও"}
+              </button>
+            </>
+          )}
+          <div className="mt-4 rounded-2xl bg-[var(--surface)] p-3 ring-1 ring-[var(--border)]">
+            <h3 className="font-display text-base font-bold">📸 Campus-এর ছবি/ভিডিও upload করো (এই comment box-এর ভিতরেই)</h3>
+            <p className="mt-1 text-sm font-medium">ছবি/ভিডিও select করো (সর্বোচ্চ 25MB), তারপর Drive form-টা এই box-এর ভিতরেই খুলবে — ওখানে একই file select করে submit করলেই সরাসরি owner-এর Google Drive-এ যাবে। Google-এর security-র জন্য file-টা form-এ আরেকবার select করতে হয়।</p>
+            <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-[#0f9d58] bg-[#e6f4ea] px-4 py-3 text-center font-bold text-[#14632e]">
+              📤 ছবি/ভিডিও select করো (image/video, max 25MB)
+              <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                const bad = files.find((f) => f.size > 25 * 1024 * 1024 || !(f.type.startsWith("image/") || f.type.startsWith("video/")));
+                if (bad) { setUploadError(`"${bad.name}" চলবে না — শুধু image/video, সর্বোচ্চ 25MB।`); setUploadNames([]); return; }
+                setUploadError(""); setUploadNames(files.map((f) => `${f.name} (${(f.size / 1024 / 1024).toFixed(1)} MB)`));
+                if (files.length) setShowDriveForm(true);
+              }} />
+            </label>
+            {uploadNames.length > 0 && <ul className="mt-2 grid gap-1 text-sm font-semibold">{uploadNames.map((n) => <li key={n}>✅ {n}</li>)}</ul>}
+            {uploadError && <p role="alert" className="mt-2 font-medium text-[#b3261e]">{uploadError}</p>}
+            <button type="button" onClick={() => setShowDriveForm((v) => !v)} className="mt-3 w-full rounded-2xl bg-[linear-gradient(120deg,#0f9d58,#34a853_50%,#fbbc04_130%)] px-4 py-3 font-bold text-white">
+              {showDriveForm ? "📤 Drive upload form বন্ধ করো" : "📤 এই box-এর ভিতরে Drive upload form খোলো"}
+            </button>
+            {showDriveForm && <iframe title="Campus ছবি/ভিডিও upload — Google Drive form" src={OWNER_DRIVE_FORM_URL} className="mt-3 h-[560px] w-full rounded-2xl border-2 border-[var(--border)] bg-white" loading="lazy" />}
+            <OwnerContactButtons />
+          </div>
         </section>
 
         <footer aria-label="Game maker credit" className="hero-banner mt-6 overflow-hidden rounded-[2rem] px-5 py-7 text-white">
