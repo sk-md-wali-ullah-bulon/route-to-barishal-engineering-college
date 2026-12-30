@@ -217,7 +217,11 @@ type Mode = "day" | "night";
 // lagbei), bodlay sudhu bipod: gari/kak/chhagoler speed ar sonkhya,
 // gorto koto ghono, ar score multiplier.
 type Difficulty = "low" | "medium" | "hard";
-const DIFFICULTY_LABEL: Record<Difficulty, string> = { low: "🟢 Low · ৩ মিনিট", medium: "🟡 Medium · ৫ মিনিট", hard: "🔴 Hard · ৭ মিনিট" };
+// Sobar jonno default Easy/Low (3 minute). Medium/Hard player nije
+// home screen theke bachai korlei hobe; saved run thakleo notun game-er
+// default bodlabe na.
+const DEFAULT_DIFFICULTY: Difficulty = "low";
+const DIFFICULTY_LABEL: Record<Difficulty, string> = { low: "🟢 Easy/Low · ৩ মিনিট", medium: "🟡 Medium · ৫ মিনিট", hard: "🔴 Hard · ৭ মিনিট" };
 const DIFFICULTY_CFG: Record<Difficulty, { trafficSpeed: number; obstacleGap: number; potholeEvery: number; scoreMult: number; timeMult: number; minutes: number; desc: string }> = {
   low: { trafficSpeed: 0.72, obstacleGap: 1950, potholeEvery: 12, scoreMult: 0.8, timeMult: 1.75, minutes: 3, desc: "৩ মিনিটের সহজ খেলা — গাড়ি ধীরে, গরু-ছাগল খুব কম, গর্ত প্রায় নেই" },
   medium: { trafficSpeed: 1, obstacleGap: 1500, potholeEvery: 8, scoreMult: 1, timeMult: 1.05, minutes: 5, desc: "৫ মিনিটের normal খেলা — আসল route-এর মতোই, Honey Nut খুঁজে শক্তি রাখো" },
@@ -391,7 +395,7 @@ interface GameState {
   boatBoostUntil: number; boatVoiceDone: boolean;
 }
 
-function freshGame(difficulty: Difficulty = "low"): GameState {
+function freshGame(difficulty: Difficulty = DEFAULT_DIFFICULTY): GameState {
   const dcfg = DIFFICULTY_CFG[difficulty];
   const sp = (base: number) => Math.round(base * dcfg.trafficSpeed);
   // Bus/truck kokhono ekloge asbe na: boro gari gulor majhe boro gap,
@@ -655,7 +659,7 @@ export function App() {
   const [muted, setMuted] = useState(false);
   const [view, setView] = useState<ViewMode>("3d");
   const [rain, setRain] = useState(false);
-  const [difficulty, setDifficulty] = useState<Difficulty>("low");
+  const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY);
   const [submittedRank, setSubmittedRank] = useState<number | null>(null);
   const [hud, setHud] = useState({ taka: 200, time: 0, points: 0, stop: "নথুল্লাবাদ", nextStop: "BM College", objective: "", dialogue: "", speaker: "", stamps: 0, finalScore: 0, combo: 0, lives: 10, carHits: 0, animalHits: 0, progress: 0, inCampus: false, energy: 100, honeyCount: 0, breakLabel: "", boostFactor: 1, collects: 0, carBumps: 0, nearMiss: 0, finished: false, incoming: "" });
   const [ownerKey] = useState(() => { const k = loadOwnerKey(); setOwnerKey(k); return k; });
@@ -1154,9 +1158,14 @@ export function App() {
       window.removeEventListener("pagehide", saveProgressNow);
     };
   }, [screen, saveProgressNow]);
-  // Home-e firlei saved run-er card taja hobe
+  // Home-e firlei saved run-er card taja hobe. Notun game-er jonno
+  // difficulty abar default Easy/Low-te firbe; saved Medium/Hard run
+  // shudhu Resume chaplei oi difficulty-te cholbe.
   useEffect(() => {
-    if (screen === "home") setSavedRun(loadSavedRun());
+    if (screen === "home") {
+      setSavedRun(loadSavedRun());
+      setDifficulty(DEFAULT_DIFFICULTY);
+    }
   }, [screen]);
 
   const resumeGame = useCallback(() => {
@@ -3101,7 +3110,7 @@ export function App() {
               <li>সব stoppage পার হয়ে Laharhat পৌঁছালে finish 🏁 — বেশি point = leaderboard-এ উপরে!</li>
             </ul>
           </div>
-          <p className="mt-5 font-semibold">কতক্ষণ খেলবে? ⏱ Low ৩ মিনিট (default, সহজ), Medium ৫ মিনিট, Hard ৭ মিনিট challenge!</p>
+          <p className="mt-5 font-semibold">কতক্ষণ খেলবে? ⏱ সবার জন্য default Easy/Low ৩ মিনিট, চাইলে Medium ৫ মিনিট বা Hard ৭ মিনিট challenge বেছে নাও!</p>
           <div className="mt-2 grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="Game format বাছাই করো">
             {(Object.keys(DIFFICULTY_LABEL) as Difficulty[]).map((d) => (
               <button
