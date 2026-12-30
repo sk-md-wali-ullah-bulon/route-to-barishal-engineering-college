@@ -1,6 +1,6 @@
 import {
   insertComment, listComments, deleteComment,
-  isOwner, clampLimit, send, fail, isIntIn, isStr,
+  isOwner, clampLimit, send, fail, isIntIn, isStr, cleanFbLink,
 } from "./_db.js";
 
 // Private text comments to the owner: anyone can send, only the owner
@@ -9,10 +9,12 @@ export default async function handler(req, res) {
   try {
     if (req.method === "POST") {
       const a = req.body ?? {};
+      const fbLink = cleanFbLink(a.fbLink);
       if (
         !isStr(a.name, 1, 40) ||
         !isStr(a.message, 1, 20000) ||
-        !(a.score === null || a.score === undefined || isIntIn(a.score, 0, 100000))
+        !(a.score === null || a.score === undefined || isIntIn(a.score, 0, 100000)) ||
+        fbLink === undefined
       ) {
         return fail(res, 400, "Comment-এর তথ্য ঠিক নেই।");
       }
@@ -23,7 +25,7 @@ export default async function handler(req, res) {
       const result = await insertComment({
         name: a.name.trim(),
         message: a.message.trim(),
-        score: a.score ?? null,
+        score: a.score ?? null, fbLink,
       });
       return send(res, 200, result);
     }

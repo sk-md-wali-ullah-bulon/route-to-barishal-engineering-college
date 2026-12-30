@@ -76,6 +76,18 @@ async function ensureTables() {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         finished_at TIMESTAMPTZ
       );
+      CREATE TABLE IF NOT EXISTS visits (
+        session_id TEXT PRIMARY KEY,
+        visitor_id TEXT NOT NULL,
+        name TEXT,
+        fb_link TEXT,
+        hits INTEGER NOT NULL DEFAULT 1,
+        first_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        last_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      ALTER TABLE scores ADD COLUMN IF NOT EXISTS fb_link TEXT;
+      ALTER TABLE comments ADD COLUMN IF NOT EXISTS fb_link TEXT;
+      ALTER TABLE play_logs ADD COLUMN IF NOT EXISTS fb_link TEXT;
     `);
   }
   return tablesReady;
@@ -89,7 +101,7 @@ async function query(text, params) {
 // ---- in-memory fallback (only when DATABASE_URL is absent) ----
 function mem() {
   if (!globalThis.__becGameStore) {
-    globalThis.__becGameStore = { scores: [], comments: [], logs: new Map(), nextId: 1 };
+    globalThis.__becGameStore = { scores: [], comments: [], logs: new Map(), visits: new Map(), nextId: 1 };
   }
   return globalThis.__becGameStore;
 }
@@ -126,9 +138,9 @@ export async function insertScore(a) {
   const dept = a.playerType !== "guest" ? a.dept : null;
   if (dbMode() === "postgres") {
     const { rows } = await query(
-      `INSERT INTO scores (name, player_type, batch, dept, mode, score, time_seconds, taka_left)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [a.name, a.playerType, batch, dept, a.mode, a.score, a.timeSeconds, a.takaLeft],
+      `INSERT INTO scores (name, player_type, batch, dept, mode, score, time_seconds, taka_left, fb_link)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [a.name, a.playerType, batch, dept, a.mode, a.score, a.timeSeconds, a.takaLeft, a.fbLink ?? null],
     );
     const id = rows[0].id;
     const rankRes = await query(
@@ -141,7 +153,7 @@ export async function insertScore(a) {
   const row = {
     id: s.nextId++, name: a.name, playerType: a.playerType, batch, dept,
     mode: a.mode, score: a.score, timeSeconds: a.timeSeconds,
-    takaLeft: a.takaLeft, createdAt: new Date().toISOString(),
+    takaLeft: a.takaLeft, fbLink: a.fbLink ?? null, createdAt: new Date().toISOString(),
   };
   s.scores.push(row);
   const rank = [...s.scores].sort((x, y) => y.score - x.score || y.id - x.id)
@@ -152,8 +164,8 @@ export async function insertScore(a) {
 export async function insertComment(a) {
   if (dbMode() === "postgres") {
     const { rows } = await query(
-      "INSERT INTO comments (name, message, score) VALUES ($1,$2,$3) RETURNING id",
-      [a.name, a.message, a.score],
+      "INSERT INTO comments (name, message, score, fb_link) VALUES ($1,$2,$3,$4) RETURNING id",
+      [a.name, a.message, a.score, a.fbLink ?? null],
     );
     return { id: rows[0].id };
   }
@@ -170,7 +182,7 @@ export async function listComments(limit) {
       [limit],
     );
     return rows.map((r) => ({
-      id: r.id, name: r.name, message: r.message, score: r.score ?? null,
+      id: r.id, name: r.name, message: r.message, score: r.score ?? null, fbLink: r.fb_link ?? null,
       createdAt: new Date(r.created_at).toISOString(),
     }));
   }
@@ -194,8 +206,8 @@ export async function upsertLog(a) {
     await query(
       `INSERT INTO play_logs (run_id, name, player_type, batch, dept, char_id, mode, status,
          score, rank, points, time_seconds, taka_left, stamps, last_stop, summary,
-         car_bumps, bad_hits, collects, updated_at, finished_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,now(),$20)
+         car_bumps, bad_hits, collects, updated_at, finished_at, fb_link)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,now(),$20,$21)
        ON CONFLICT (run_id) DO UPDATE SET
          name=EXCLUDED.name, player_type=EXCLUDED.player_type, batch=EXCLUDED.batch,
          dept=EXCLUDED.dept, char_id=EXCLUDED.char_id, mode=EXCLUDED.mode,
@@ -204,10 +216,11 @@ export async function upsertLog(a) {
          taka_left=EXCLUDED.taka_left, stamps=EXCLUDED.stamps,
          last_stop=EXCLUDED.last_stop, summary=EXCLUDED.summary,
          car_bumps=EXCLUDED.car_bumps, bad_hits=EXCLUDED.bad_hits,
-         collects=EXCLUDED.collects, updated_at=now(), finished_at=EXCLUDED.finished_at`,
+         collects=EXCLUDED.collects, updated_at=now(), finished_at=EXCLUDED.finished_at,
+         fb_link=COALESCE(EXCLUDED.fb_link, play_logs.fb_link)`,
       [a.runId, a.name, a.playerType, batch, dept, a.charId, a.mode, a.status,
        a.score, a.rank, a.points, a.timeSeconds, a.takaLeft, a.stamps,
-       a.lastStop, a.summary, a.carBumps, a.badHits, a.collects, finishedAt],
+       a.lastStop, a.summary, a.carBumps, a.badHits, a.collects, finishedAt, a.fbLink ?? null],
     );
     return;
   }
@@ -240,7 +253,7 @@ const logOut = (r) => ({
   summary: r.summary,
   carBumps: r.car_bumps ?? r.carBumps,
   badHits: r.bad_hits ?? r.badHits,
-  collects: r.collects,
+  collects: r.collects, fbLink: r.fb_link ?? r.fbLink ?? null,
   startedAt: new Date(r.started_at ?? r.startedAt).toISOString(),
   updatedAt: new Date(r.updated_at ?? r.updatedAt).toISOString(),
   finishedAt: (r.finished_at ?? r.finishedAt)
@@ -263,10 +276,98 @@ export async function playSheet(limit) {
   return { logs, scores: await listScores(limit) };
 }
 
+
+// ---- visitor counter (fully hidden in game; owner/Muse only) ----
+// Persistent totals also mirrored to Abacus (free, no credentials) so the
+// count survives serverless memory recycling when DATABASE_URL is absent.
+const ABACUS_NS = "bec-survival-mission-owner-7f3k9";
+async function abacus(action, key) {
+  try {
+    const r = await fetch(`https://abacus.jasoncameron.dev/${action}/${ABACUS_NS}/${key}`, { signal: AbortSignal.timeout(4000) });
+    const d = await r.json().catch(() => null);
+    return Number.isInteger(d?.value) ? d.value : null;
+  } catch { return null; }
+}
+export async function recordVisit(a) {
+  let isNewSession = false, isNewVisitor = false, totals;
+  if (dbMode() === "postgres") {
+    const prev = await query("SELECT session_id FROM visits WHERE session_id=$1", [a.sessionId]);
+    isNewSession = prev.rows.length === 0;
+    const prevV = await query("SELECT 1 FROM visits WHERE visitor_id=$1 LIMIT 1", [a.visitorId]);
+    isNewVisitor = prevV.rows.length === 0;
+    await query(
+      `INSERT INTO visits (session_id, visitor_id, name, fb_link) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (session_id) DO UPDATE SET hits=visits.hits+1, last_at=now(),
+         name=COALESCE(EXCLUDED.name, visits.name), fb_link=COALESCE(EXCLUDED.fb_link, visits.fb_link)`,
+      [a.sessionId, a.visitorId, a.name ?? null, a.fbLink ?? null]);
+    totals = await visitTotalsLocal();
+  } else {
+    const s = mem(); if (!s.visits) s.visits = new Map();
+    isNewSession = !s.visits.has(a.sessionId);
+    isNewVisitor = ![...s.visits.values()].some((v) => v.visitorId === a.visitorId);
+    const prev = s.visits.get(a.sessionId);
+    s.visits.set(a.sessionId, { sessionId: a.sessionId, visitorId: a.visitorId,
+      name: a.name ?? prev?.name ?? null, fbLink: a.fbLink ?? prev?.fbLink ?? null,
+      hits: (prev?.hits ?? 0) + 1,
+      firstAt: prev?.firstAt ?? new Date().toISOString(), lastAt: new Date().toISOString() });
+    totals = await visitTotalsLocal();
+  }
+  if (isNewSession) await abacus("hit","visits");
+  if (isNewVisitor) await abacus("hit","unique");
+  return { ...await visitTotals(), isNewSession, isNewVisitor };
+}
+async function visitTotalsLocal() {
+  if (dbMode() === "postgres") {
+    const { rows } = await query("SELECT COUNT(*)::int AS visits, COUNT(DISTINCT visitor_id)::int AS uniq FROM visits");
+    return { visits: rows[0].visits, uniqueVisitors: rows[0].uniq };
+  }
+  const s = mem(); if (!s.visits) s.visits = new Map();
+  return { visits: s.visits.size, uniqueVisitors: new Set([...s.visits.values()].map(v=>v.visitorId)).size };
+}
+export async function visitTotals() {
+  const local = await visitTotalsLocal();
+  const [av, au] = await Promise.all([abacus("get","visits"), abacus("get","unique")]);
+  return { visits: Math.max(local.visits, av ?? 0), uniqueVisitors: Math.max(local.uniqueVisitors, au ?? 0),
+    storage: dbMode(), persistentCounter: av !== null };
+}
+export async function listVisits(limit) {
+  if (dbMode() === "postgres") {
+    const { rows } = await query("SELECT * FROM visits ORDER BY last_at DESC LIMIT $1", [limit]);
+    return rows.map(r=>({ sessionId:r.session_id, visitorId:r.visitor_id, name:r.name??"", fbLink:r.fb_link??"", hits:r.hits,
+      firstAt:new Date(r.first_at).toISOString(), lastAt:new Date(r.last_at).toISOString() }));
+  }
+  const s=mem(); if(!s.visits) s.visits=new Map();
+  return [...s.visits.values()].sort((a,b)=>b.lastAt.localeCompare(a.lastAt)).slice(0,limit)
+    .map(v=>({...v, name:v.name??"", fbLink:v.fbLink??""}));
+}
+export async function ownerData(limit) {
+  const [visits, totals, comments, sheet] = await Promise.all([
+    listVisits(limit), visitTotals(), listComments(limit), playSheet(limit)]);
+  // scores with fb_link (owner only; public leaderboard never exposes it)
+  let scores;
+  if (dbMode() === "postgres") {
+    const { rows } = await query("SELECT * FROM scores ORDER BY score DESC, id DESC LIMIT $1", [limit]);
+    scores = rows.map(r=>({...scoreOut(r), fbLink:r.fb_link??""}));
+  } else {
+    scores = [...mem().scores].sort((a,b)=>b.score-a.score||b.id-a.id).slice(0,limit)
+      .map(r=>({...scoreOut(r), fbLink:r.fbLink??""}));
+  }
+  return { visits, totals, comments, logs: sheet.logs, scores };
+}
+export function cleanFbLink(v) {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v !== "string" || v.trim().length > 200) return undefined;
+  let t = v.trim().replace(/\s+/g, "");
+  if (/^[A-Za-z0-9.]{3,60}$/.test(t) && !t.includes(".")) t = `https://www.facebook.com/${t}`;
+  else if (/^(www\.)?(facebook\.com|fb\.com|m\.facebook\.com)\//i.test(t)) t = `https://${t}`;
+  if (!/^https:\/\/(www\.|m\.)?(facebook\.com|fb\.com)\/[A-Za-z0-9._\-/?=&%]+$/i.test(t)) return undefined;
+  return t;
+}
+
 // ---- shared request helpers ----
 export function isOwner(req) {
   const key = process.env.OWNER_KEY;
-  return Boolean(key) && req.headers["x-owner-key"] === key;
+  return Boolean(key) && (req.headers["x-owner-key"] === key || req.query?.owner === key);
 }
 
 export function send(res, status, body) {

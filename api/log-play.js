@@ -1,10 +1,11 @@
-import { upsertLog, send, fail, isIntIn, isStr } from "./_db.js";
+import { upsertLog, send, fail, isIntIn, isStr, cleanFbLink } from "./_db.js";
 
 // The owner's private play log (never shown in the game): every run
 // reports itself here from start to finish.
 export default async function handler(req, res) {
   if (req.method !== "POST") return fail(res, 405, "Method not allowed");
   const a = req.body ?? {};
+  const fbLink = cleanFbLink(a.fbLink);
   if (
     !isStr(a.runId, 8, 64) ||
     !isStr(a.name, 1, 40) ||
@@ -24,12 +25,13 @@ export default async function handler(req, res) {
     typeof a.summary !== "string" || a.summary.length > 4000 ||
     !isIntIn(a.carBumps, 0, 10000) ||
     !isIntIn(a.badHits, 0, 10000) ||
-    !isIntIn(a.collects, 0, 10000)
+    !isIntIn(a.collects, 0, 10000) ||
+    fbLink === undefined
   ) {
     return fail(res, 400, "Play log-এর তথ্য ঠিক নেই।");
   }
   try {
-    await upsertLog({ ...a, name: a.name.trim() });
+    await upsertLog({ ...a, name: a.name.trim(), fbLink });
     return send(res, 200, { ok: true });
   } catch {
     return fail(res, 500, "Play log save হয়নি।");

@@ -81,3 +81,14 @@ API সহ local test করতে চাইলে `npx vercel dev` চালা
 - `api/_db.js` — Postgres (DATABASE_URL) + memory fallback
 
 Game made by **Sk. Md. Wali Ullah Bulon** — Batch 04, EEE, Barishal Engineering College.
+
+## Hidden visitor counter + owner Excel (game-এ দেখা যাবে না)
+
+- Counter/Excel game-এর ভিতরে কোথাও show হয় না — পুরা hidden, শুধু owner-এর জন্য।
+- মোট visit check: `curl https://route-to-barishal-engineering-colle.vercel.app/api/visits`
+- Excel download (Visits/Leaderboard/Comments/PlayLog sheet):
+  `curl -H "x-owner-key: তোমার-OWNER_KEY" -o bec-survival-owner.xls https://route-to-barishal-engineering-colle.vercel.app/api/owner-excel`
+  অথবা Muse-কে বললেই fetch করে Excel পাঠিয়ে দেবে।
+- এর জন্য Vercel env-এ `OWNER_KEY` বসানো থাকতে হবে (আর permanent data-র জন্য `DATABASE_URL`)।
+  Database না থাকলে visit total Abacus free counter-এ persistent থাকে, কিন্তু
+  নাম/comment/play-log memory fallback-এ temporary (instance recycle হলে মুছে যেতে পারে)।

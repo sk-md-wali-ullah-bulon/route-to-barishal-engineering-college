@@ -21,6 +21,7 @@ export interface CommentRow {
   name: string;
   message: string;
   score: number | null;
+  fbLink?: string | null;
   createdAt: string;
 }
 
@@ -44,6 +45,7 @@ export interface PlayLogRow {
   carBumps: number;
   badHits: number;
   collects: number;
+  fbLink?: string | null;
   startedAt: string;
   updatedAt: string;
   finishedAt: string | null;
@@ -73,6 +75,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  recordVisit: (args: { sessionId: string; visitorId: string; name?: string | null; fbLink?: string | null }) =>
+    request<{ visits: number; uniqueVisitors: number }>("/api/visits", {
+      method: "POST", body: JSON.stringify(args),
+    }),
+
   getLeaderboard: (args: { limit: number }) =>
     request<{ scores: ScoreRow[] }>(`/api/leaderboard?limit=${args.limit}`),
 
@@ -85,13 +92,14 @@ export const api = {
     score: number;
     timeSeconds: number;
     takaLeft: number;
+    fbLink?: string | null;
   }) =>
     request<{ id: number; rank: number }>("/api/submit-score", {
       method: "POST",
       body: JSON.stringify(args),
     }),
 
-  submitComment: (args: { name: string; message: string; score: number | null }) =>
+  submitComment: (args: { name: string; message: string; score: number | null; fbLink?: string | null }) =>
     request<{ id: number }>("/api/comments", {
       method: "POST",
       body: JSON.stringify(args),
@@ -125,6 +133,7 @@ export const api = {
     carBumps: number;
     badHits: number;
     collects: number;
+    fbLink?: string | null;
   }) =>
     request<{ ok: boolean }>("/api/log-play", {
       method: "POST",

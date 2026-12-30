@@ -663,7 +663,19 @@ export function App() {
   const [submittedRank, setSubmittedRank] = useState<number | null>(null);
   const [hud, setHud] = useState({ taka: 200, time: 0, points: 0, stop: "নথুল্লাবাদ", nextStop: "BM College", objective: "", dialogue: "", speaker: "", stamps: 0, finalScore: 0, combo: 0, lives: 10, carHits: 0, animalHits: 0, progress: 0, inCampus: false, energy: 100, honeyCount: 0, breakLabel: "", boostFactor: 1, collects: 0, carBumps: 0, nearMiss: 0, finished: false, incoming: "" });
   const [ownerKey] = useState(() => { const k = loadOwnerKey(); setOwnerKey(k); return k; });
-  const isOwner = ownerKey.length > 0;
+  // Hidden visitor counter (never shown in game): one ping per session.
+  useEffect(() => {
+    try {
+      let visitorId = localStorage.getItem("bec-visitor-id");
+      if (!visitorId) { visitorId = `v-${Math.random().toString(36).slice(2,12)}-${Date.now().toString(36)}`; localStorage.setItem("bec-visitor-id", visitorId); }
+      let sessionId = sessionStorage.getItem("bec-session-id");
+      const isNew = !sessionId;
+      if (!sessionId) { sessionId = `s-${Math.random().toString(36).slice(2,12)}-${Date.now().toString(36)}`; sessionStorage.setItem("bec-session-id", sessionId); }
+      if (isNew) void api.recordVisit({ sessionId, visitorId }).catch(() => {});
+    } catch { /* counter is best-effort */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  void ownerKey;
   // Private play log (never shown in the game): one run id per game,
   // every notable thing the player does is reported to the owner only.
   const runIdRef = useRef("");
@@ -813,17 +825,6 @@ export function App() {
     onError: () => {},
   });
 
-  // Owner-only private inbox (server also enforces owner-only)
-  const inbox = useQuery({
-    queryKey: ["comments-inbox"],
-    queryFn: () => api.listComments({ limit: 50 }),
-    enabled: isOwner,
-  });
-  const deleteComment = useMutation({
-    mutationFn: (id: number) => api.deleteComment({ id }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["comments-inbox"] }),
-    onError: () => {},
-  });
   const sendComment = useMutation({
     mutationFn: () =>
       api.submitComment({
@@ -834,7 +835,6 @@ export function App() {
     onSuccess: () => {
       setCommentSent(true);
       setCommentText("");
-      void queryClient.invalidateQueries({ queryKey: ["comments-inbox"] });
     },
     onError: (e) => setCommentError(e instanceof Error ? e.message : "Comment পাঠানো হয়নি, আবার try করো।"),
   });
@@ -1230,6 +1230,9 @@ export function App() {
       return;
     }
     setNameError("");
+    try { const sid=sessionStorage.getItem("bec-session-id"); const vid=localStorage.getItem("bec-visitor-id");
+      if (sid && vid) void api.recordVisit({ sessionId:sid, visitorId:vid, name:name.trim() }).catch(()=>{});
+    } catch { /* ignore */ }
     clearSavedRun();
     setSavedRun(null);
     setEarnedCoins(0);
@@ -3258,33 +3261,6 @@ export function App() {
           </ul>
         </section>
 
-        {isOwner && (
-          <section aria-label="Owner comment inbox" className="glass-card mt-6 rounded-[2rem] p-5">
-            <h2 className="font-display text-2xl font-bold">🔒 তোমার private comment inbox</h2>
-            <p className="mt-1 text-sm text-[var(--dim)]">খেলোয়াড়দের comment শুধু তুমিই দেখতে পারো, public না।</p>
-            {inbox.isPending ? (
-              <p className="mt-2 text-[var(--dim)]">Comment লোড হচ্ছে…</p>
-            ) : inbox.isError ? (
-              <p className="mt-2 text-[var(--dim)]">Inbox এখন লোড হলো না।</p>
-            ) : inbox.data && !inbox.data.authorized ? (
-              <p className="mt-2 text-[var(--dim)]">Commentগুলো private — owner key ঠিক থাকলেই এখানে দেখবে।</p>
-            ) : (inbox.data?.comments.length ?? 0) === 0 ? (
-              <p className="mt-2 text-[var(--dim)]">এখনো কেউ comment পাঠায়নি। Game শেষ করে কেউ পাঠালেই এখানে আসবে।</p>
-            ) : (
-              <ul className="mt-3 grid gap-3">
-                {inbox.data?.comments.map((c) => (
-                  <li key={c.id} className="rounded-2xl bg-[var(--bg)] p-4">
-                    <p className="font-bold">{c.name} <span className="text-sm font-medium text-[var(--dim)]">· {new Date(c.createdAt).toLocaleString()}{c.score !== null ? ` · score ${c.score}` : ""}</span></p>
-                    {c.message && <p className="mt-1 whitespace-pre-wrap">{c.message}</p>}
-                    <button type="button" onClick={() => deleteComment.mutate(c.id)} className="mt-2 rounded-full border-2 border-[var(--border)] px-3 py-1 text-sm font-bold">
-                      🗑 মুছে ফেলো
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
 
 
         <section aria-label="Leaderboard" className="glass-card mt-6 rounded-[2rem] p-5">
