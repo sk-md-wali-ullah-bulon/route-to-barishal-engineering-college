@@ -2892,17 +2892,18 @@ export function App() {
         </div>
 
         <div className="pb-safe mx-auto flex w-full max-w-5xl items-end justify-between gap-2 px-3 py-2 select-none sm:px-4">
-          {/* Easy D-pad: bame/dane boro, upore laf, niche namo/dhire — sob thumb-e */}
+          {/* Easy D-pad: bame/dane boro, upore horn, niche namo/dhire — laf dan dike jore tan-er age */}
           <div className="grid grid-cols-3 items-center gap-1.5 sm:gap-2" aria-label="খেলার control">
             <span />
-            <button type="button" aria-label="উপরে লাফ দাও" onPointerDown={(e) => { e.preventDefault(); jump(); }} onContextMenu={(e) => e.preventDefault()} className="premium-control premium-control-fire font-display h-14 w-14 touch-none rounded-full text-2xl font-bold text-white sm:h-16 sm:w-16">⬆<span className="block text-[0.65rem] leading-none">লাফ</span></button>
+            <button type="button" aria-label="হর্ন বাজাও, কাক তাড়াও বা কথা বলো" onClick={actionBtn} className="premium-control premium-control-gold font-display h-12 w-12 rounded-full text-sm font-bold text-[#4a3500] sm:h-16 sm:w-16">📣<span className="block text-xs">হর্ন</span></button>
             <span />
-            <button type="button" aria-label="বাম lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(-1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control font-display h-[4.2rem] w-[4.2rem] touch-none rounded-full text-3xl font-bold text-white sm:h-20 sm:w-20 sm:text-4xl">◀<span className="block text-xs">বামে</span></button>
-            <button type="button" aria-label="নিচে নামো বা ধীরে যাও" onPointerDown={(e) => { e.preventDefault(); pressDown(); }} onContextMenu={(e) => e.preventDefault()} className="premium-control font-display h-14 w-14 touch-none rounded-full text-2xl font-bold text-white sm:h-16 sm:w-16">⬇<span className="block text-[0.65rem] leading-none">নিচে</span></button>
-            <button type="button" aria-label="ডান lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control premium-control-main font-display h-[4.2rem] w-[4.2rem] touch-none rounded-full text-3xl font-bold text-white sm:h-20 sm:w-20 sm:text-4xl">▶<span className="block text-xs">ডানে</span></button>
+            <button type="button" aria-label="বাম lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(-1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control font-display h-14 w-14 touch-none rounded-full text-2xl font-bold text-white sm:h-20 sm:w-20 sm:text-4xl">◀<span className="block text-xs">বামে</span></button>
+            <button type="button" aria-label="নিচে নামো বা ধীরে যাও" onPointerDown={(e) => { e.preventDefault(); pressDown(); }} onContextMenu={(e) => e.preventDefault()} className="premium-control font-display h-12 w-12 touch-none rounded-full text-2xl font-bold text-white sm:h-16 sm:w-16">⬇<span className="block text-[0.65rem] leading-none">নিচে</span></button>
+            <button type="button" aria-label="ডান lane-এ যাও" onPointerDown={(e) => { e.preventDefault(); changeLane(1); }} onContextMenu={(e) => e.preventDefault()} className="premium-control premium-control-main font-display h-14 w-14 touch-none rounded-full text-2xl font-bold text-white sm:h-20 sm:w-20 sm:text-4xl">▶<span className="block text-xs">ডানে</span></button>
           </div>
-          <div className="flex flex-col items-center gap-2">
-            <button type="button" aria-label="হর্ন বাজাও, কাক তাড়াও বা কথা বলো" onClick={actionBtn} className="premium-control premium-control-gold font-display h-14 w-14 rounded-full text-sm font-bold text-[#4a3500] sm:h-16 sm:w-16">📣<span className="block text-xs">হর্ন</span></button>
+          {/* Laf button jore tan-er thik age/pase — dan thumb-e sohoje pawa jay */}
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label="উপরে লাফ দাও" onPointerDown={(e) => { e.preventDefault(); jump(); }} onContextMenu={(e) => e.preventDefault()} className="premium-control premium-control-fire font-display h-14 w-14 touch-none rounded-full text-2xl font-bold text-white sm:h-20 sm:w-20">⬆<span className="block text-[0.65rem] leading-none">লাফ</span></button>
             <button
               type="button"
               aria-label="জোরে টান দাও — button চেপে ধরে রাখলে গতি বাড়বে, ছেড়ে দিলে কমবে। Energy বেশি খাবে, Honey Nut খেয়ে শক্তি রাখো"
@@ -2912,7 +2913,7 @@ export function App() {
               onPointerCancel={() => setBoost(false)}
               onLostPointerCapture={() => setBoost(false)}
               onContextMenu={(e) => e.preventDefault()}
-              className={`premium-control premium-control-fire font-display h-16 w-24 touch-none rounded-full text-sm sm:h-20 sm:text-base font-extrabold text-white select-none sm:w-32 ${hud.boostFactor > 1.15 ? "scale-95 ring-4 ring-[#ffd93b]" : ""}`}
+              className={`premium-control premium-control-fire font-display h-14 w-[5.5rem] touch-none rounded-full text-xs sm:h-20 sm:text-base font-extrabold text-white select-none sm:w-32 ${hud.boostFactor > 1.15 ? "scale-95 ring-4 ring-[#ffd93b]" : ""}`}
             >
               🔥 জোরে টান
               <span className="block text-xs font-bold">{hud.boostFactor > 1.15 ? `🚀 ×${hud.boostFactor.toFixed(1)} গতি!` : "চেপে ধরো"}</span>
@@ -3158,7 +3159,7 @@ export function App() {
           <button type="button" onClick={startGame} className="font-display btn-gorgeous mt-6 w-full rounded-[1.4rem] px-6 py-4 text-2xl font-extrabold text-white">
             ✨ Premium 3D-তে খেলা শুরু করো!
           </button>
-          <p className="mt-2 text-center text-sm font-medium text-[var(--dim)]">পকেটে ২০০ টাকা 💸 গাড়ি নিজে সামনে যাবে — বড় ◀ ▶ button-এ lane বদলাও, ছোট লাফ ⬆, হর্ন 📣<br />🔥 <strong>জোরে টান</strong> button চেপে ধরে রাখলেই গতি দ্বিগুণের বেশি! ছেড়ে দিলে আবার স্বাভাবিক। জোরে টান দিলে energy বেশি খাবে — Honey Nut খেয়ে শক্তি রাখো! 🍯<br />বাস-ট্রাক একসঙ্গে আসবে না, lane বদলেই বাঁচো! গাড়ি-রিক্সা-অটোতে ধাক্কা দিলেই point আর ভাঙা animation 💥, বাস-ট্রাক আর প্রাণীর গায়ে লাগলে point কাটবে! 🍯 Energy কমলে Honey Nut খোঁজো! ❤️ ১০টা life শেষ হওয়ার আগেই লাহারহাট পৌঁছাও! 😂<br />💾 মাঝপথে বের হয়ে গেলেও progress auto-save থাকবে — ফিরে এসে ওই জায়গা থেকেই শুরু! 🎯 প্রতিদিন daily challenge, 🛍 coin দিয়ে shop থেকে rickshaw colour, bell, LED, dress!</p>
+          <p className="mt-2 text-center text-sm font-medium text-[var(--dim)]">পকেটে ২০০ টাকা 💸 গাড়ি নিজে সামনে যাবে — বড় ◀ ▶ button-এ lane বদলাও, লাফ ⬆ জোরে টান-এর পাশে, হর্ন 📣<br />🔥 <strong>জোরে টান</strong> button চেপে ধরে রাখলেই গতি দ্বিগুণের বেশি! ছেড়ে দিলে আবার স্বাভাবিক। জোরে টান দিলে energy বেশি খাবে — Honey Nut খেয়ে শক্তি রাখো! 🍯<br />বাস-ট্রাক একসঙ্গে আসবে না, lane বদলেই বাঁচো! গাড়ি-রিক্সা-অটোতে ধাক্কা দিলেই point আর ভাঙা animation 💥, বাস-ট্রাক আর প্রাণীর গায়ে লাগলে point কাটবে! 🍯 Energy কমলে Honey Nut খোঁজো! ❤️ ১০টা life শেষ হওয়ার আগেই লাহারহাট পৌঁছাও! 😂<br />💾 মাঝপথে বের হয়ে গেলেও progress auto-save থাকবে — ফিরে এসে ওই জায়গা থেকেই শুরু! 🎯 প্রতিদিন daily challenge, 🛍 coin দিয়ে shop থেকে rickshaw colour, bell, LED, dress!</p>
         </section>
 
         <section aria-label="Character shop" className="glass-card mt-6 rounded-[2rem] p-5">
