@@ -210,11 +210,11 @@ type Mode = "day" | "night";
 // lagbei), bodlay sudhu bipod: gari/kak/chhagoler speed ar sonkhya,
 // gorto koto ghono, ar score multiplier.
 type Difficulty = "low" | "medium" | "hard";
-const DIFFICULTY_LABEL: Record<Difficulty, string> = { low: "🟢 Low", medium: "🟡 Medium", hard: "🔴 Hard" };
-const DIFFICULTY_CFG: Record<Difficulty, { trafficSpeed: number; obstacleGap: number; potholeEvery: number; scoreMult: number; desc: string }> = {
-  low: { trafficSpeed: 0.72, obstacleGap: 1950, potholeEvery: 12, scoreMult: 0.8, desc: "গাড়ি-রিক্সা ধীরে, গরু-ছাগল খুব কম, গর্ত প্রায় নেই — শান্তিতে Honey Nut খেয়ে যাও" },
-  medium: { trafficSpeed: 1, obstacleGap: 1500, potholeEvery: 8, scoreMult: 1, desc: "আসল route-এর মতোই — গাড়ি-রিক্সা বেশি, গরু-ছাগল কম, Honey Nut খুঁজে শক্তি রাখো" },
-  hard: { trafficSpeed: 1.32, obstacleGap: 1120, potholeEvery: 6, scoreMult: 1.5, desc: "গাড়ি-রিক্সা জোরে আর বেশি, তবু গরু-ছাগল কম — score দেড় গুণ!" },
+const DIFFICULTY_LABEL: Record<Difficulty, string> = { low: "🟢 Low · ৩ মিনিট", medium: "🟡 Medium · ৫ মিনিট", hard: "🔴 Hard · ৭ মিনিট" };
+const DIFFICULTY_CFG: Record<Difficulty, { trafficSpeed: number; obstacleGap: number; potholeEvery: number; scoreMult: number; timeMult: number; minutes: number; desc: string }> = {
+  low: { trafficSpeed: 0.72, obstacleGap: 1950, potholeEvery: 12, scoreMult: 0.8, timeMult: 1.75, minutes: 3, desc: "৩ মিনিটের সহজ খেলা — গাড়ি ধীরে, গরু-ছাগল খুব কম, গর্ত প্রায় নেই" },
+  medium: { trafficSpeed: 1, obstacleGap: 1500, potholeEvery: 8, scoreMult: 1, timeMult: 1.05, minutes: 5, desc: "৫ মিনিটের normal খেলা — আসল route-এর মতোই, Honey Nut খুঁজে শক্তি রাখো" },
+  hard: { trafficSpeed: 1.32, obstacleGap: 1120, potholeEvery: 6, scoreMult: 1.5, timeMult: 0.75, minutes: 7, desc: "৭ মিনিটের challenge — গাড়ি জোরে আর বেশি, score দেড় গুণ!" },
 };
 // Sob view-ei thakbe: 3D Premium (default — chhoto character, samner rasta
 // boro kore dekha jay, campus-e wide view), side, back, front.
@@ -383,7 +383,7 @@ interface GameState {
   boostHeld: boolean; boostFactor: number; brakeUntil: number; boostShoutAt: number; boostCount: number;
 }
 
-function freshGame(difficulty: Difficulty = "medium"): GameState {
+function freshGame(difficulty: Difficulty = "low"): GameState {
   const dcfg = DIFFICULTY_CFG[difficulty];
   const sp = (base: number) => Math.round(base * dcfg.trafficSpeed);
   // Bus/truck kokhono ekloge asbe na: boro gari gulor majhe boro gap,
@@ -646,7 +646,7 @@ export function App() {
   const [muted, setMuted] = useState(false);
   const [view, setView] = useState<ViewMode>("3d");
   const [rain, setRain] = useState(false);
-  const [difficulty, setDifficulty] = useState<Difficulty>("medium");
+  const [difficulty, setDifficulty] = useState<Difficulty>("low");
   const [submittedRank, setSubmittedRank] = useState<number | null>(null);
   const [hud, setHud] = useState({ taka: 200, time: 0, points: 0, stop: "নথুল্লাবাদ", nextStop: "BM College", objective: "", dialogue: "", speaker: "", stamps: 0, finalScore: 0, combo: 0, lives: 10, carHits: 0, animalHits: 0, progress: 0, inCampus: false, energy: 100, honeyCount: 0, breakLabel: "", boostFactor: 1, collects: 0, carBumps: 0, nearMiss: 0, finished: false, incoming: "" });
   const [ownerKey] = useState(() => { const k = loadOwnerKey(); setOwnerKey(k); return k; });
@@ -1702,7 +1702,7 @@ export function App() {
           let vx = 0;
           if (g.onBoat) {
             g.energy = Math.max(0, g.energy - 0.22 * dt); // trawler-e boshe rest, energy kom kome
-            vx = 360;
+            vx = 360 * DIFFICULTY_CFG[g.difficulty].timeMult;
             g.facing = 1;
             if (g.x >= CHARKAUA_X - 100) {
               g.onBoat = false;
@@ -1736,7 +1736,7 @@ export function App() {
               sayClip(honeyClips[g.honeyVoiceIdx % honeyClips.length] ?? "honeyNutSearch", true);
               g.honeyVoiceIdx += 1;
             }
-            const base = inCampus ? 262 : g.vehicle === "rickshaw" ? 445 : g.vehicle === "van" ? 345 : 255;
+            const base = (inCampus ? 262 : g.vehicle === "rickshaw" ? 445 : g.vehicle === "van" ? 345 : 255) * DIFFICULTY_CFG[g.difficulty].timeMult;
             vx = base * g.boostFactor * stumble * stopSlow * tiredFactor * g.dir;
             g.facing = g.dir;
           }
@@ -3024,7 +3024,17 @@ export function App() {
             </button>
           </div>
 
-          <p className="mt-5 font-semibold">কোন format-এ খেলবে? Route এখন অনেক লম্বা — যেভাবেই যাও, game শেষ করতে কমপক্ষে ৫ মিনিট লাগবে! ⏱</p>
+          <div className="mt-5 rounded-2xl border-2 border-[var(--border)] p-4">
+            <p className="font-display text-lg font-bold">📜 খেলার rules — খুব সহজ!</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-medium">
+              <li>◀ ▶ lane বদলাও, ⬆ লাফ, ⬇ ধীরে নামো/brake</li>
+              <li>Car/CNG/rickshaw-তে bump = point 💥, bus/truck-এ লাগলে life যাবে ❤️</li>
+              <li>ছাগল/কাকের গায়ে লাগলে point কাটবে — সাইড দিয়ে যাও</li>
+              <li>Honey Nut খেলে energy বাড়বে 🍯, 🔥 জোরে টান দিলে energy কমবে</li>
+              <li>সব stoppage পার হয়ে Laharhat পৌঁছালে finish 🏁 — বেশি point = leaderboard-এ উপরে!</li>
+            </ul>
+          </div>
+          <p className="mt-5 font-semibold">কতক্ষণ খেলবে? ⏱ Low ৩ মিনিট (default, সহজ), Medium ৫ মিনিট, Hard ৭ মিনিট challenge!</p>
           <div className="mt-2 grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="Game format বাছাই করো">
             {(Object.keys(DIFFICULTY_LABEL) as Difficulty[]).map((d) => (
               <button
