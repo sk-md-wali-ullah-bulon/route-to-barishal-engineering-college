@@ -3102,6 +3102,10 @@ export function App() {
           </label>
           {nameError && <p role="alert" className="mt-1 font-medium text-[#b3261e]">{nameError}</p>}
 
+          <button type="button" onClick={startGame} className="font-display btn-gorgeous mt-5 w-full rounded-[1.4rem] px-6 py-4 text-2xl font-extrabold text-white">
+            Start
+          </button>
+
           <p className="mt-5 font-semibold">Character বাছাই করো</p>
           <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {CHARACTERS.map((c) => (
@@ -3185,9 +3189,6 @@ export function App() {
             🌧 বৃষ্টি {rain ? "চালু — ভেজা রাস্তায় গাড়ি আর আলোর reflection!" : "বন্ধ — চাইলে চালু করো, ভেজা রাস্তা আয়নার মতো চকচক করবে!"}
           </button>
 
-          <button type="button" onClick={startGame} className="font-display btn-gorgeous mt-6 w-full rounded-[1.4rem] px-6 py-4 text-2xl font-extrabold text-white">
-            ✨ Premium 3D-তে খেলা শুরু করো!
-          </button>
           <p className="mt-2 text-center text-sm font-medium text-[var(--dim)]">পকেটে ২০০ টাকা 💸 গাড়ি নিজে সামনে যাবে — বড় ◀ ▶ button-এ lane বদলাও, লাফ ⬆ জোরে টান-এর পাশে, হর্ন 📣<br />🔥 <strong>জোরে টান</strong> button চেপে ধরে রাখলেই গতি দ্বিগুণের বেশি! ছেড়ে দিলে আবার স্বাভাবিক। জোরে টান দিলে energy বেশি খাবে — Honey Nut খেয়ে শক্তি রাখো! 🍯<br />বাস-ট্রাক একসঙ্গে আসবে না, lane বদলেই বাঁচো! গাড়ি-রিক্সা-অটোতে ধাক্কা দিলেই point আর ভাঙা animation 💥, বাস-ট্রাক আর প্রাণীর গায়ে লাগলে point কাটবে! 🍯 Energy কমলে Honey Nut খোঁজো! ❤️ ১০টা life শেষ হওয়ার আগেই লাহারহাট পৌঁছাও! 😂<br />💾 মাঝপথে বের হয়ে গেলেও progress auto-save থাকবে — ফিরে এসে ওই জায়গা থেকেই শুরু! 🎯 প্রতিদিন daily challenge, 🛍 coin দিয়ে shop থেকে rickshaw colour, bell, LED, dress!</p>
         </section>
 
